@@ -67,3 +67,18 @@ def test_bad_config_is_reported_not_raised(
 def test_resolve_tags_is_case_insensitive() -> None:
     pool = load_pool()
     assert resolve_tags(pool, ["ROBOT", "crowd-control"]) == ["Robot", "Crowd-Control"]
+
+
+def test_output_survives_a_console_that_cannot_show_star_signs(capsys, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """The Windows CI console used a charmap code page and crashed printing the star sign."""
+    import io
+    import sys
+
+    from arknights_recruit import cli
+
+    raw = io.BytesIO()
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(raw, encoding="cp1252", errors="strict"))
+    cli._use_utf8_output()
+    print("6★ Hoshiguma")
+    sys.stdout.flush()
+    assert "6★".encode() in raw.getvalue()

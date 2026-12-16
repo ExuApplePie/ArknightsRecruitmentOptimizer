@@ -234,7 +234,16 @@ def _cmd_run_or_scan(args: argparse.Namespace) -> int:
     return runtime.run_live(pool, cfg)
 
 
+def _use_utf8_output() -> None:
+    """Star signs and en dashes must not crash a console whose code page cannot show them."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
+    _use_utf8_output()
     args = _parser().parse_args(argv)
     command = args.command or "run"
     args.command = command
