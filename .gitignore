@@ -8,3 +8,10 @@ __pycache__/
 /build/
 /dist/
 .env
+.venv/
+*.py[cod]
+*.spec
+.coverage
+htmlcov/
+.DS_Store
+Thumbs.db
