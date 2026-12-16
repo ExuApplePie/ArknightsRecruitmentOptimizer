@@ -62,3 +62,37 @@ class Highlight:
     result: ComboResult
     reason: str  # "guaranteed-<n>-star" or "robot-1-star"
     sort_key: tuple[int, int, int] = field(default=(0, 0, 0))
+
+
+@dataclass(frozen=True, slots=True)
+class TagDetection:
+    """One recruitment tag button found on screen."""
+
+    tag: str
+    confidence: float  # 0..1, how sure the classifier is
+    box: tuple[int, int, int, int]  # x, y, width, height in frame pixels
+
+
+@dataclass(frozen=True, slots=True)
+class ScanResult:
+    """What a single look at the game window produced."""
+
+    detections: tuple[TagDetection, ...]
+    screen_found: bool  # False when the frame does not look like the recruitment screen
+
+    @property
+    def tags(self) -> tuple[str, ...]:
+        return tuple(d.tag for d in self.detections)
+
+    @property
+    def min_confidence(self) -> float:
+        return min((d.confidence for d in self.detections), default=0.0)
+
+
+@dataclass(frozen=True, slots=True)
+class OverlayRow:
+    """One line of the overlay: a combination and who it can give."""
+
+    heading: str  # e.g. "Top Operator + Defender"
+    detail: str  # e.g. "Hoshiguma, Saria"
+    kind: str  # "star-6" .. "star-4", "robot", "info", "warning"

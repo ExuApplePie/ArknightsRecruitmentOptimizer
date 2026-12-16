@@ -127,6 +127,9 @@ def highlights(
     return out
 
 
-def format_operators(operators: Iterable[Operator]) -> str:
-    """'Hoshiguma, Saria' style listing, highest rarity first."""
-    return ", ".join(op.name for op in sorted(operators, key=lambda o: (-o.rarity, o.name)))
+def format_operators(operators: Iterable[Operator], limit: int | None = None) -> str:
+    """'Hoshiguma, Saria' style listing, highest rarity first; `limit` adds '+N more'."""
+    names = [op.name for op in sorted(operators, key=lambda o: (-o.rarity, o.name))]
+    if limit is not None and len(names) > limit:
+        return ", ".join(names[:limit]) + f" +{len(names) - limit} more"
+    return ", ".join(names)
