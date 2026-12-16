@@ -17,6 +17,7 @@ from .models import RecruitPool
 from .pool import PoolError, load_pool, save_pool
 from .rows import build_rows
 from .solver import all_combos, format_operators, highlights
+from .validate import check_change
 
 log = logging.getLogger("arknights_recruit.cli")
 
@@ -55,6 +56,7 @@ def _parser() -> argparse.ArgumentParser:
     build = data_sub.add_parser("build", help="download game data and write recruit_pool.json")
     build.add_argument("--output", type=Path, help="where to write (default: the bundled file)")
     build.add_argument("--ref", default=UPSTREAM_REF, help="upstream git ref (default: master)")
+    build.add_argument("--force", action="store_true", help="accept an unusually large change")
     check = data_sub.add_parser(
         "check", help=f"exit {EXIT_DRIFT} if the bundled data is out of date"
     )
@@ -127,6 +129,15 @@ def _cmd_data(args: argparse.Namespace) -> int:
     pool = build_from_upstream(args.ref)
     if args.data_command == "build":
         out = args.output or Path(__file__).parent / "data" / "recruit_pool.json"
+        reasons = check_change(load_pool(), pool)
+        if reasons and not args.force:
+            print(
+                "Refusing to write: "
+                + "; ".join(reasons)
+                + ". Check upstream, then re-run with --force.",
+                file=sys.stderr,
+            )
+            return EXIT_ERROR
         save_pool(pool, out)
         print(
             f"Wrote {out}: {len(pool.operators)} operators, {len(pool.tags)} tags, "

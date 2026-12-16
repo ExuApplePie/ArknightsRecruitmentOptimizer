@@ -9,13 +9,18 @@ on:
     - cron: "17 5 * * 1"
   workflow_dispatch:
 
+# Least privilege: the job only reads by default; write access is granted to this one job
+# because it must push a branch and open a PR. Upstream text never reaches a shell: the
+# builder validates it against a strict allowlist, and it is only written to a file.
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -37,7 +42,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Refuses unusually large changes (exit 1) so the job fails instead of opening a PR.
           python -m arknights_recruit data build
+          # The refresh must change the data file and nothing else.
+          changed="$(git status --porcelain | awk '{print $2}')"
+          if [ "$changed" != "src/arknights_recruit/data/recruit_pool.json" ]; then
+            echo "Unexpected changes: $changed" >&2
+            exit 1
+          fi
           branch="data/refresh-$(date -u +%Y%m%d)"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -52,7 +64,7 @@ jobs:
             cat drift.txt
             echo '```'
             echo
-            echo "Review the operator and tag changes in the diff, then merge. Bump the version in"
+            echo "Upstream data is untrusted: it passed the allowlist checks in validate.py, but read the operator and tag changes in the diff before merging. Bump the version in"
             echo "\`pyproject.toml\` if you want a release that includes the new data."
           } > body.md
           gh pr create --title "Refresh recruitment data" --body-file body.md --base main --head "$branch"

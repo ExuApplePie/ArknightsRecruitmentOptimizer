@@ -81,4 +81,4 @@ def gacha() -> dict[str, Any]:
 
 @pytest.fixture
 def pool(gacha: dict[str, Any], characters: dict[str, Any]) -> RecruitPool:
-    return build_pool(gacha, characters)
+    return build_pool(gacha, characters, check_size=False)

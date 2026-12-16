@@ -58,13 +58,13 @@ def test_unresolvable_operator_fails_loudly(
 ) -> None:
     gacha["recruitDetail"] = RECRUIT_DETAIL.replace("Yato", "Missing Person")
     with pytest.raises(PoolBuildError, match="Missing Person"):
-        build_pool(gacha, characters)
+        build_pool(gacha, characters, check_size=False)
 
 
 def test_unknown_profession_fails_loudly(gacha: dict[str, Any], characters: dict[str, Any]) -> None:
     characters["char_502_nblade"]["profession"] = "BARD"
     with pytest.raises(PoolBuildError, match="BARD"):
-        build_pool(gacha, characters)
+        build_pool(gacha, characters, check_size=False)
 
 
 def test_tag_not_defined_by_game_fails_loudly(
@@ -72,12 +72,12 @@ def test_tag_not_defined_by_game_fails_loudly(
 ) -> None:
     characters["char_i1"]["tagList"] = ["Brand New Tag"]
     with pytest.raises(PoolBuildError, match="Brand New Tag"):
-        build_pool(gacha, characters)
+        build_pool(gacha, characters, check_size=False)
 
 
 def test_fingerprint_is_stable_and_ignores_source_metadata() -> None:
-    first = build_pool(make_gacha(), make_characters(), ref="master")
-    second = build_pool(make_gacha(), make_characters(), ref="abc1234")
+    first = build_pool(make_gacha(), make_characters(), ref="master", check_size=False)
+    second = build_pool(make_gacha(), make_characters(), ref="abc1234", check_size=False)
     assert first.fingerprint == second.fingerprint
     assert first.source != second.source
 
@@ -86,8 +86,8 @@ def test_fingerprint_changes_when_a_tag_changes() -> None:
     changed = make_characters()
     changed["char_i1"]["tagList"] = ["DPS", "Healing"]
     assert (
-        build_pool(make_gacha(), make_characters()).fingerprint
-        != build_pool(make_gacha(), changed).fingerprint
+        build_pool(make_gacha(), make_characters(), check_size=False).fingerprint
+        != build_pool(make_gacha(), changed, check_size=False).fingerprint
     )
 
 
@@ -95,8 +95,8 @@ def test_fingerprint_changes_when_rarity_windows_change() -> None:
     changed = make_gacha()
     changed["recruitRarityTable"]["540"] = {"rarityStart": 1, "rarityEnd": 4}
     assert (
-        build_pool(make_gacha(), make_characters()).fingerprint
-        != build_pool(changed, make_characters()).fingerprint
+        build_pool(make_gacha(), make_characters(), check_size=False).fingerprint
+        != build_pool(changed, make_characters(), check_size=False).fingerprint
     )
 
 

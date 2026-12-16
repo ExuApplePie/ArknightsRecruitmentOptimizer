@@ -108,6 +108,9 @@ def load_pool(path: Path | None = None) -> RecruitPool:
         else:
             text = path.read_text(encoding="utf-8")
         pool = pool_from_dict(json.loads(text))
+        from .validate import validate_pool
+
+        validate_pool(pool)
     except (OSError, json.JSONDecodeError) as exc:
         raise PoolError(f"Could not read recruitment pool: {exc}") from exc
     log.debug("Loaded pool %s with %d operators", pool.fingerprint[:19], len(pool.operators))

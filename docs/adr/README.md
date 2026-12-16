@@ -18,3 +18,4 @@ a changed decision gets a new record that supersedes the old one.
 | [0010](0010-ci-cd-and-release-automation.md) | CI/CD and release automation | Accepted |
 | [0011](0011-testing-strategy.md) | Testing strategy | Accepted |
 | [0012](0012-tag-detection.md) | Tag detection: find the buttons by shape, read them by template | Accepted |
+| [0013](0013-treat-upstream-data-as-untrusted.md) | Treat upstream data as untrusted | Accepted |

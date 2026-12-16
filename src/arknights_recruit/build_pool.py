@@ -11,6 +11,8 @@ import json
 import logging
 import re
 import unicodedata
+import urllib.error
+import urllib.parse
 import urllib.request
 from collections import defaultdict
 from dataclasses import dataclass
@@ -18,6 +20,7 @@ from typing import Any
 
 from .models import Operator, RecruitPool
 from .pool import SCHEMA_VERSION, PoolError, compute_fingerprint
+from .validate import validate_pool
 
 log = logging.getLogger(__name__)
 
@@ -48,11 +51,42 @@ def raw_url(name: str, ref: str = UPSTREAM_REF) -> str:
     return f"https://raw.githubusercontent.com/{UPSTREAM_REPO}/{ref}/{UPSTREAM_DIR}/{name}"
 
 
+ALLOWED_HOSTS = frozenset({"raw.githubusercontent.com"})
+MAX_DOWNLOAD_BYTES = 64 * 1024 * 1024  # the real character table is ~20 MB
+
+
+class _NoForeignRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuse to be bounced to a host we did not choose."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
+        parsed = urllib.parse.urlparse(newurl)
+        if parsed.scheme != "https" or parsed.hostname not in ALLOWED_HOSTS:
+            raise PoolBuildError(f"Refusing redirect to {newurl!r}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _reject_constant(name: str) -> Any:
+    raise PoolBuildError(f"Non-standard JSON constant {name!r} in upstream data")
+
+
 def fetch_json(url: str, timeout: float = 120.0) -> dict[str, Any]:
+    """Download a JSON object from an allowed host, with size, encoding and shape limits."""
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https" or parsed.hostname not in ALLOWED_HOSTS:
+        raise PoolBuildError(f"Refusing to download from {url!r}")
     log.info("Downloading %s", url)
     request = urllib.request.Request(url, headers={"User-Agent": "arknights-recruit"})
-    with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310 - fixed https host
-        data: dict[str, Any] = json.load(response)
+    opener = urllib.request.build_opener(_NoForeignRedirect)
+    with opener.open(request, timeout=timeout) as response:
+        raw = response.read(MAX_DOWNLOAD_BYTES + 1)
+    if len(raw) > MAX_DOWNLOAD_BYTES:
+        raise PoolBuildError(f"{url} is larger than {MAX_DOWNLOAD_BYTES} bytes")
+    try:
+        data = json.loads(raw.decode("utf-8"), parse_constant=_reject_constant)
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
+        raise PoolBuildError(f"{url} is not valid JSON: {exc}") from exc
+    if not isinstance(data, dict):
+        raise PoolBuildError(f"{url} did not contain a JSON object")
     return data
 
 
@@ -103,8 +137,9 @@ def build_pool(
     characters: dict[str, Any],
     *,
     ref: str = UPSTREAM_REF,
+    check_size: bool = True,
 ) -> RecruitPool:
-    """Build a pool from already-loaded upstream tables."""
+    """Build a pool from already-loaded upstream tables (`check_size=False` for tiny test data)."""
     try:
         game_tags = {int(t["tagId"]): str(t["tagName"]) for t in gacha["gachaTags"]}
         rarity_table = gacha["recruitRarityTable"]
@@ -167,7 +202,7 @@ def build_pool(
     live_tags = tuple(sorted(used))
     unused = tuple(sorted(set(game_tags.values()) - used))
     ops = tuple(sorted(operators, key=lambda o: (-o.rarity, o.name)))
-    return RecruitPool(
+    pool = RecruitPool(
         schema_version=SCHEMA_VERSION,
         fingerprint=compute_fingerprint(live_tags, rarity_by_time, special_tags, ops),
         source=_Source(UPSTREAM_REPO, ref).as_dict(),
@@ -178,6 +213,8 @@ def build_pool(
         operators=ops,
         max_minutes=max_minutes,
     )
+    validate_pool(pool, check_size=check_size)
+    return pool
 
 
 def build_from_upstream(ref: str = UPSTREAM_REF) -> RecruitPool:
