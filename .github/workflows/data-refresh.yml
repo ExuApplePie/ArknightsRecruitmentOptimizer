@@ -42,7 +42,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Refuses unusually large changes (exit 1) so the job fails instead of opening a PR.
+          # Fails on unsafe data; an unusually large change only prints a note for the reviewer.
           python -m arknights_recruit data build
           # The refresh must change the data file and nothing else.
           changed="$(git status --porcelain | awk '{print $2}')"

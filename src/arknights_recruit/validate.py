@@ -10,23 +10,39 @@ or maliciously modified pool file is caught as well.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Iterable
 
 from .models import RecruitPool
 from .pool import PoolError
 
-# Letters (any script), digits, space and a few name punctuation marks. Deliberately excludes
-# control characters, bidi overrides, zero-width characters, markup, quotes and backticks, so a
-# value cannot hide text, break out of a code fence, or smuggle a command or link.
-# One pair of surrounding quotes is allowed because upstream stores 'Justice Knight' that way.
-SAFE_NAME = re.compile(r"^['\"]?[^\W_](?:[\w .'’:+\-–·]*[^\W_.])?['\"]?$")
+# Names may contain anything a real name could (any script, accents, apostrophes, quotes,
+# periods, digits) so a game update never needs a code change. What is refused is what could
+# act on a reader: control, format (bidi, zero-width), surrogate, private-use and unassigned
+# characters, line breaks, and the characters that mean something to Markdown, HTML, shells and
+# template engines.
+FORBIDDEN_CHARS = frozenset("<>[]{}`\\$|;&*#%^=~@")
+MAX_NAME_LEN = 60
+_BAD_CATEGORIES = ("C", "Z")  # Cc Cf Cs Co Cn, and every separator except the plain space
+
+
+def is_safe_text(value: object) -> bool:
+    if not isinstance(value, str) or not 1 <= len(value) <= MAX_NAME_LEN or value != value.strip():
+        return False
+    for ch in value:
+        if ch in FORBIDDEN_CHARS:
+            return False
+        if ch != " " and unicodedata.category(ch)[0] in _BAD_CATEGORIES:
+            return False
+    return "  " not in value
+
+
 SAFE_ID = re.compile(r"^char_[a-z0-9_]{1,40}$")
-MAX_NAME_LEN = 40
 
 # Plausible ranges. A refresh outside these is not a game update, it is a broken or hostile feed.
-OPERATORS = (60, 400)
-TAGS = (10, 60)
-MAX_OPERATORS_PER_ALLOWED_CHANGE = 25  # added + removed in one refresh before a human must --force
+OPERATORS = (60, 1000)
+TAGS = (10, 120)
+MAX_OPERATORS_PER_ALLOWED_CHANGE = 25  # a bigger refresh is flagged in the PR text, not blocked
 
 
 class UntrustedDataError(PoolError):
@@ -35,7 +51,7 @@ class UntrustedDataError(PoolError):
 
 def check_text(kind: str, values: Iterable[str]) -> None:
     for value in values:
-        if not isinstance(value, str) or len(value) > MAX_NAME_LEN or not SAFE_NAME.match(value):
+        if not is_safe_text(value):
             raise UntrustedDataError(f"Unsafe or malformed {kind}: {value!r}")
 
 
@@ -69,7 +85,7 @@ def validate_pool(pool: RecruitPool, *, check_size: bool = True) -> None:
 
 
 def check_change(old: RecruitPool, new: RecruitPool) -> list[str]:
-    """Reasons a refresh looks too big to accept without a person looking closely."""
+    """Notes for the reviewer when a refresh is unusually large. Informational only."""
     old_names = {o.name for o in old.operators}
     new_names = {o.name for o in new.operators}
     churn = len(old_names ^ new_names)

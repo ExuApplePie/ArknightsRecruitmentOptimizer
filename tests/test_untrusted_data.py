@@ -39,6 +39,12 @@ def test_bundled_pool_passes(pool) -> None:  # type: ignore[no-untyped-def]
         "[click](http://evil.example)",
         "Ifrit`$(id)`",
         "A" * 200,
+        "Ifrit; rm -rf",
+        "${HOME}",
+        "a|b",
+        "Ifrit\u2028x",
+        "Ifrit\u00a0x",
+        " Ifrit",
         "",
         "Ifrit​",  # zero-width space
     ],
@@ -93,7 +99,7 @@ def test_tampered_pool_file_is_refused_at_load(pool, tmp_path: Path) -> None:  #
         load_pool(path)
 
 
-def test_large_churn_needs_a_human(pool) -> None:  # type: ignore[no-untyped-def]
+def test_large_churn_is_reported_not_blocked(pool) -> None:  # type: ignore[no-untyped-def]
     smaller = dataclasses.replace(pool, operators=pool.operators[: len(pool.operators) - 40])
     assert check_change(pool, smaller)
     assert not check_change(pool, pool)
