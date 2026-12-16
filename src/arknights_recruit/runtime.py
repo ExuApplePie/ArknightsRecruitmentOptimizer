@@ -7,7 +7,7 @@ import sys
 import threading
 from pathlib import Path
 
-from .config import Config
+from .config import Config, config_dir
 from .models import OverlayRow, RecruitPool
 from .rows import build_rows
 from .solver import highlights
@@ -66,7 +66,8 @@ def run_live(pool: RecruitPool, cfg: Config) -> int:
     winapi.enable_dpi_awareness()
     capture = WindowCapture(cfg.window.title_regex)
     overlay = TkOverlay(cfg.overlay, cfg.hotkeys, capture.window_rect)
-    app = RecruitApp(pool, cfg, capture, build_reader(pool, cfg), overlay)
+    failures = config_dir() / "failures" if cfg.detection.save_failures else None
+    app = RecruitApp(pool, cfg, capture, build_reader(pool, cfg), overlay, failures)
 
     def scan_in_background() -> None:
         threading.Thread(target=app.scan, name="scan", daemon=True).start()

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
+from pathlib import Path
 from typing import Any, Protocol
 
 from .config import Config
@@ -43,12 +45,14 @@ class RecruitApp:
         source: FrameSource,
         reader: TagReader,
         overlay: OverlayView,
+        failures_dir: Path | None = None,
     ) -> None:
         self.pool = pool
         self.config = config
         self.source = source
         self.reader = reader
         self.overlay = overlay
+        self.failures_dir = failures_dir
         self._lock = threading.Lock()
         self.last_tags: tuple[str, ...] = ()
         self._auto_shown_for: tuple[str, ...] | None = None
@@ -61,7 +65,10 @@ class RecruitApp:
                 log.warning("Game window not found (pattern %r)", self.config.window.title_regex)
                 rows = [OverlayRow("Game window not found", "Is Arknights open?", "warning")]
             else:
-                rows = self._rows_for(self.reader.read(frame))
+                result = self.reader.read(frame)
+                rows = self._rows_for(result)
+                if result.screen_found and not self._is_reliable(result):
+                    self._save_failure(frame, result)
         self.overlay.show(rows)
         return rows
 
@@ -125,6 +132,28 @@ class RecruitApp:
         if not found:
             return [nothing_to_show_row()]
         return build_rows(found, self.config.overlay.max_rows)
+
+    def _save_failure(self, frame: Any, result: ScanResult) -> None:
+        """Keep the frame of an unreadable scan so detection can be improved from real cases."""
+        if self.failures_dir is None:
+            return
+        try:
+            import cv2
+
+            self.failures_dir.mkdir(parents=True, exist_ok=True)
+            stem = self.failures_dir / time.strftime("scan-%Y%m%d-%H%M%S")
+            cv2.imwrite(str(stem.with_suffix(".png")), frame)
+            stem.with_suffix(".txt").write_text(
+                f"frame {getattr(frame, 'shape', '?')}\n"
+                + "\n".join(f"{d.tag!r} {d.confidence:.2f} box={d.box}" for d in result.detections),
+                encoding="utf-8",
+            )
+            log.warning(
+                "Saved the unreadable screen to %s.png (it shows your account name; crop before sharing)",
+                stem,
+            )
+        except Exception:
+            log.exception("Could not save the failed scan")
 
     def toggle_overlay(self) -> None:
         self.overlay.toggle()

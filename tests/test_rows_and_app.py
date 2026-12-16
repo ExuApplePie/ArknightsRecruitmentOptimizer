@@ -191,3 +191,34 @@ def test_auto_scan_skips_when_a_manual_scan_holds_the_lock(pool: RecruitPool) ->
     with app._lock:
         app.auto_tick()
     assert overlay.shown == []
+
+
+def test_unreadable_scan_is_saved_when_a_directory_is_given(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    import numpy as np
+
+    from arknights_recruit.models import ScanResult, TagDetection
+
+    class Src:
+        def grab(self):  # type: ignore[no-untyped-def]
+            return np.zeros((100, 200, 3), np.uint8)
+
+    class Reader:
+        def read(self, frame):  # type: ignore[no-untyped-def]
+            return ScanResult((TagDetection("?", 0.0, (0, 0, 1, 1)),), screen_found=True)
+
+    class Overlay:
+        def show(self, rows) -> None:  # type: ignore[no-untyped-def]
+            pass
+
+        def hide(self) -> None: ...
+        def toggle(self) -> None: ...
+        def close(self) -> None: ...
+
+    from arknights_recruit.app import RecruitApp
+    from arknights_recruit.config import Config
+    from arknights_recruit.pool import load_pool
+
+    app = RecruitApp(load_pool(), Config(), Src(), Reader(), Overlay(), tmp_path)
+    app.scan()
+    assert len(list(tmp_path.glob("scan-*.png"))) == 1
+    assert "'?'" in next(tmp_path.glob("scan-*.txt")).read_text()
