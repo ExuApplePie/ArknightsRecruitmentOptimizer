@@ -1,0 +1,58 @@
+name: Refresh recruitment data
+
+# Weekly check that the bundled pool still matches the game's data. If upstream changed,
+# open a pull request with the rebuilt file so a human reviews which operators or tags moved.
+# Requires: Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -e .
+      - name: Check for drift
+        id: check
+        shell: bash
+        run: |
+          set +e
+          python -m arknights_recruit data check | tee drift.txt
+          code=${PIPESTATUS[0]}
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          # 0 = up to date, 3 = drift (handled below); anything else is a real failure.
+          if [ "$code" -ne 0 ] && [ "$code" -ne 3 ]; then exit "$code"; fi
+      - name: Rebuild and open a pull request
+        if: steps.check.outputs.code == '3'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m arknights_recruit data build
+          branch="data/refresh-$(date -u +%Y%m%d)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add src/arknights_recruit/data/recruit_pool.json
+          git commit -m "Refresh recruitment data"
+          git push -u origin "$branch"
+          {
+            echo "The game's recruitment data changed. Output of \`ark-recruit data check\`:"
+            echo
+            echo '```'
+            cat drift.txt
+            echo '```'
+            echo
+            echo "Review the operator and tag changes in the diff, then merge. Bump the version in"
+            echo "\`pyproject.toml\` if you want a release that includes the new data."
+          } > body.md
+          gh pr create --title "Refresh recruitment data" --body-file body.md --base main --head "$branch"

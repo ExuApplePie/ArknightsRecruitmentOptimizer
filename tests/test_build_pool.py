@@ -53,7 +53,9 @@ def test_rarity_windows_and_special_tags_are_converted_to_stars(pool: Any) -> No
     assert pool.special_tags == {"Top Operator": 6, "Senior Operator": 5}
 
 
-def test_unresolvable_operator_fails_loudly(gacha: dict[str, Any], characters: dict[str, Any]) -> None:
+def test_unresolvable_operator_fails_loudly(
+    gacha: dict[str, Any], characters: dict[str, Any]
+) -> None:
     gacha["recruitDetail"] = RECRUIT_DETAIL.replace("Yato", "Missing Person")
     with pytest.raises(PoolBuildError, match="Missing Person"):
         build_pool(gacha, characters)
@@ -65,7 +67,9 @@ def test_unknown_profession_fails_loudly(gacha: dict[str, Any], characters: dict
         build_pool(gacha, characters)
 
 
-def test_tag_not_defined_by_game_fails_loudly(gacha: dict[str, Any], characters: dict[str, Any]) -> None:
+def test_tag_not_defined_by_game_fails_loudly(
+    gacha: dict[str, Any], characters: dict[str, Any]
+) -> None:
     characters["char_i1"]["tagList"] = ["Brand New Tag"]
     with pytest.raises(PoolBuildError, match="Brand New Tag"):
         build_pool(gacha, characters)

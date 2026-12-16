@@ -45,9 +45,7 @@ def evaluate(pool: RecruitPool, tags: Sequence[str], minutes: int | None = None)
     if unknown:
         log.warning("Tags not in the recruitment pool: %s", sorted(unknown))
     allowed = _allowed_ratings(pool, wanted, minutes)
-    matches = tuple(
-        op for op in pool.operators if wanted <= op.tags and op.rarity in allowed
-    )
+    matches = tuple(op for op in pool.operators if wanted <= op.tags and op.rarity in allowed)
     return ComboResult(tuple(sorted(wanted)), minutes, matches)
 
 

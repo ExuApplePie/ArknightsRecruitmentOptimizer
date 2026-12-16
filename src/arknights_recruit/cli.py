@@ -39,19 +39,25 @@ def _parser() -> argparse.ArgumentParser:
 
     scan = sub.add_parser("scan", help="read tags from a screenshot file instead of the live game")
     scan.add_argument("image", type=Path)
-    scan.add_argument("--all", action="store_true", help="list every combination, not just highlights")
+    scan.add_argument(
+        "--all", action="store_true", help="list every combination, not just highlights"
+    )
 
     solve = sub.add_parser("solve", help="show combinations for tags you type in")
     solve.add_argument("tags", nargs="+", help='e.g. "Top Operator" Robot Healing Support Defender')
     solve.add_argument("--minutes", type=int, help="recruitment duration (default from config)")
-    solve.add_argument("--all", action="store_true", help="list every combination, not just highlights")
+    solve.add_argument(
+        "--all", action="store_true", help="list every combination, not just highlights"
+    )
 
     data = sub.add_parser("data", help="build or check the bundled recruitment data")
     data_sub = data.add_subparsers(dest="data_command", required=True)
     build = data_sub.add_parser("build", help="download game data and write recruit_pool.json")
     build.add_argument("--output", type=Path, help="where to write (default: the bundled file)")
     build.add_argument("--ref", default=UPSTREAM_REF, help="upstream git ref (default: master)")
-    check = data_sub.add_parser("check", help=f"exit {EXIT_DRIFT} if the bundled data is out of date")
+    check = data_sub.add_parser(
+        "check", help=f"exit {EXIT_DRIFT} if the bundled data is out of date"
+    )
     check.add_argument("--ref", default=UPSTREAM_REF)
 
     config = sub.add_parser("config", help="create or locate the settings file")
@@ -77,18 +83,22 @@ def resolve_tags(pool: RecruitPool, names: Sequence[str]) -> list[str]:
     return resolved
 
 
-def _print_solution(pool: RecruitPool, tags: list[str], minutes: int, show_all: bool, stars: int,
-                    robots: bool) -> None:
+def _print_solution(
+    pool: RecruitPool, tags: list[str], minutes: int, show_all: bool, stars: int, robots: bool
+) -> None:
     print(f"Tags: {', '.join(tags)}   (duration {minutes // 60}:{minutes % 60:02d}:00)")
     if show_all:
         results = sorted(all_combos(pool, tags, minutes), key=lambda r: (-r.min_rarity, r.tags))
         for result in results:
-            print(f"  {result.min_rarity}★+  {' + '.join(result.tags)}: {format_operators(result.operators)}")
+            print(
+                f"  {result.min_rarity}★+  {' + '.join(result.tags)}: {format_operators(result.operators)}"
+            )
         if not results:
             print("  no combinations produce anyone")
         return
-    found = highlights(pool, tags, minutes=minutes, min_guaranteed_stars=stars,
-                       include_robot_one_star=robots)
+    found = highlights(
+        pool, tags, minutes=minutes, min_guaranteed_stars=stars, include_robot_one_star=robots
+    )
     rows = build_rows(found, max_rows=1000, max_names=1000)
     for row in rows:
         print(f"  [{row.kind}] {row.heading}: {row.detail}")
@@ -103,8 +113,9 @@ def _cmd_solve(args: argparse.Namespace) -> int:
     if len(tags) > 5:
         raise ValueError("A recruitment slot has at most 5 tags.")
     minutes = args.minutes or cfg.solver.minutes
-    _print_solution(pool, tags, minutes, args.all, cfg.solver.min_guaranteed_stars,
-                    cfg.solver.robot_one_star)
+    _print_solution(
+        pool, tags, minutes, args.all, cfg.solver.min_guaranteed_stars, cfg.solver.robot_one_star
+    )
     return EXIT_OK
 
 
@@ -113,8 +124,10 @@ def _cmd_data(args: argparse.Namespace) -> int:
     if args.data_command == "build":
         out = args.output or Path(__file__).parent / "data" / "recruit_pool.json"
         save_pool(pool, out)
-        print(f"Wrote {out}: {len(pool.operators)} operators, {len(pool.tags)} tags, "
-              f"fingerprint {pool.fingerprint[:23]}")
+        print(
+            f"Wrote {out}: {len(pool.operators)} operators, {len(pool.tags)} tags, "
+            f"fingerprint {pool.fingerprint[:23]}"
+        )
         return EXIT_OK
     bundled = load_pool()
     if bundled.fingerprint == pool.fingerprint:

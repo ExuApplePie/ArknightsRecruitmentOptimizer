@@ -37,7 +37,9 @@ def build_rows(
     rows = [highlight_to_row(h, max_names) for h in highlights[:max_rows]]
     hidden = len(highlights) - len(rows)
     if hidden > 0:
-        rows.append(OverlayRow(f"+{hidden} more combinations", "see the log or `ark-recruit solve`", "info"))
+        rows.append(
+            OverlayRow(f"+{hidden} more combinations", "see the log or `ark-recruit solve`", "info")
+        )
     return rows
 
 

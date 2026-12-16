@@ -77,7 +77,9 @@ def pool_from_dict(data: dict[str, Any]) -> RecruitPool:
             source=dict(data.get("source", {})),
             tags=tuple(data["tags"]),
             unused_tags=tuple(data.get("unused_tags", ())),
-            rarity_by_time={int(m): (int(r[0]), int(r[1])) for m, r in data["rarity_by_time"].items()},
+            rarity_by_time={
+                int(m): (int(r[0]), int(r[1])) for m, r in data["rarity_by_time"].items()
+            },
             special_tags={k: int(v) for k, v in data["special_tags"].items()},
             operators=operators,
             max_minutes=int(data.get("max_minutes", 540)),

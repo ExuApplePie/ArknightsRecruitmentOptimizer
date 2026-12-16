@@ -13,8 +13,11 @@ def detections(tags: list[str], confidence: float = 0.95) -> tuple[TagDetection,
     return tuple(TagDetection(t, confidence, (i * 10, 0, 9, 9)) for i, t in enumerate(tags))
 
 
+_FRAME = object()
+
+
 class FakeSource:
-    def __init__(self, frame: Any | None = object()) -> None:
+    def __init__(self, frame: Any | None = _FRAME) -> None:
         self.frame = frame
 
     def grab(self) -> Any | None:
@@ -45,7 +48,9 @@ class FakeOverlay:
         self.closed = True
 
 
-def make_app(pool: RecruitPool, source: FakeSource, result: ScanResult) -> tuple[RecruitApp, FakeOverlay]:
+def make_app(
+    pool: RecruitPool, source: FakeSource, result: ScanResult
+) -> tuple[RecruitApp, FakeOverlay]:
     overlay = FakeOverlay()
     return RecruitApp(pool, Config(), source, FakeReader(result), overlay), overlay
 
@@ -105,7 +110,11 @@ def test_scan_refuses_when_not_five_tags(pool: RecruitPool) -> None:
 
 
 def test_scan_with_nothing_worth_showing(pool: RecruitPool) -> None:
-    app, _ = make_app(pool, FakeSource(), ScanResult(detections(["Melee", "DPS", "Guard", "Vanguard", "Starter"]), True))
+    app, _ = make_app(
+        pool,
+        FakeSource(),
+        ScanResult(detections(["Melee", "DPS", "Guard", "Vanguard", "Starter"]), True),
+    )
     rows = app.scan()
     assert len(rows) == 1 and rows[0].kind == "info"
 

@@ -61,20 +61,33 @@ class RecruitApp:
         frame = self.source.grab()
         if frame is None:
             log.warning("Game window not found (title pattern %r)", self.config.window.title_regex)
-            return [OverlayRow("Game window not found", "Is Arknights open and visible?", "warning")]
+            return [
+                OverlayRow("Game window not found", "Is Arknights open and visible?", "warning")
+            ]
 
         result = self.reader.read(frame)
         if not result.screen_found:
             log.info("Frame does not look like the recruitment screen")
-            return [OverlayRow("Recruitment screen not found", "Open a recruitment slot first", "warning")]
-        if len(result.detections) != EXPECTED_TAGS or result.min_confidence < self.config.detection.min_confidence:
+            return [
+                OverlayRow(
+                    "Recruitment screen not found", "Open a recruitment slot first", "warning"
+                )
+            ]
+        if (
+            len(result.detections) != EXPECTED_TAGS
+            or result.min_confidence < self.config.detection.min_confidence
+        ):
             log.warning(
                 "Unsure read: %d tags, min confidence %.2f: %s",
                 len(result.detections),
                 result.min_confidence,
                 [(d.tag, round(d.confidence, 2)) for d in result.detections],
             )
-            return [OverlayRow("Could not read the tags reliably", "Try again, or see the log", "warning")]
+            return [
+                OverlayRow(
+                    "Could not read the tags reliably", "Try again, or see the log", "warning"
+                )
+            ]
 
         self.last_tags = result.tags
         log.info("Tags: %s", ", ".join(result.tags))

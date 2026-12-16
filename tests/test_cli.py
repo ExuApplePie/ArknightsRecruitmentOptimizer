@@ -55,7 +55,9 @@ def test_config_init_is_idempotent(tmp_path: Path, capsys: pytest.CaptureFixture
     assert (tmp_path / "ark-recruit" / "config.toml").exists()
 
 
-def test_bad_config_is_reported_not_raised(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_bad_config_is_reported_not_raised(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     bad = tmp_path / "bad.toml"
     bad.write_text("[solver]\nminutes = 5\n", encoding="utf-8")
     assert main(["--config", str(bad), "solve", "Guard"]) == EXIT_ERROR

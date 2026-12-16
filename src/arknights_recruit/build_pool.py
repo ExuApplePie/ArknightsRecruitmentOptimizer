@@ -153,7 +153,9 @@ def build_pool(
                 problems.append(f"{name!r}: unknown profession/position {exc}")
                 continue
             tags.update(char.get("tagList") or [])
-            tags.update(tag for tag, special_stars in special_tags.items() if special_stars == stars)
+            tags.update(
+                tag for tag, special_stars in special_tags.items() if special_stars == stars
+            )
             operators.append(Operator(char_id, char["name"], stars, frozenset(tags)))
     if problems:
         raise PoolBuildError("Could not resolve recruitable operators:\n  " + "\n  ".join(problems))
@@ -162,14 +164,14 @@ def build_pool(
     unknown = used - set(game_tags.values())
     if unknown:
         raise PoolBuildError(f"Operators carry tags the game does not define: {sorted(unknown)}")
-    tags = tuple(sorted(used))
+    live_tags = tuple(sorted(used))
     unused = tuple(sorted(set(game_tags.values()) - used))
     ops = tuple(sorted(operators, key=lambda o: (-o.rarity, o.name)))
     return RecruitPool(
         schema_version=SCHEMA_VERSION,
-        fingerprint=compute_fingerprint(tags, rarity_by_time, special_tags, ops),
+        fingerprint=compute_fingerprint(live_tags, rarity_by_time, special_tags, ops),
         source=_Source(UPSTREAM_REPO, ref).as_dict(),
-        tags=tags,
+        tags=live_tags,
         unused_tags=unused,
         rarity_by_time=rarity_by_time,
         special_tags=special_tags,

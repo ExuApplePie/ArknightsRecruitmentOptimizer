@@ -14,7 +14,11 @@ from arknights_recruit.config import (
 
 
 def test_defaults_are_valid() -> None:
-    cfg = load_config(Path("/nonexistent/but/default/path/is/fine/config.toml")) if False else Config()
+    cfg = (
+        load_config(Path("/nonexistent/but/default/path/is/fine/config.toml"))
+        if False
+        else Config()
+    )
     assert cfg.solver.minutes == 540
     assert cfg.hotkeys.scan == "ctrl+alt+r"
 

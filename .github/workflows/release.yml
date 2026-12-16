@@ -1,0 +1,88 @@
+name: Release
+
+# Releases are driven by the version in pyproject.toml: bump it, merge to main, and this
+# workflow tags the commit, builds the Windows executable and publishes the GitHub release.
+# If the tag already exists nothing happens, so ordinary merges are safe.
+
+on:
+  push:
+    branches: [main]
+    paths: [pyproject.toml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      is_new: ${{ steps.v.outputs.is_new }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: v
+        run: |
+          version="$(python3 -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "is_new=false" >> "$GITHUB_OUTPUT"
+            echo "Tag v$version already exists; nothing to release."
+          else
+            echo "is_new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: detect
+    if: needs.detect.outputs.is_new == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m pytest
+      - name: Build
+        run: >
+          pyinstaller --clean --onefile --name ark-recruit
+          --collect-data arknights_recruit packaging/entry.py
+      - name: Smoke test
+        shell: bash
+        run: ./dist/ark-recruit.exe solve "Top Operator" Defender | grep -q Hoshiguma
+      - name: Name and checksum
+        shell: bash
+        run: |
+          cp dist/ark-recruit.exe "ark-recruit-${{ needs.detect.outputs.version }}-windows.exe"
+          sha256sum "ark-recruit-${{ needs.detect.outputs.version }}-windows.exe" > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: |
+            ark-recruit-*-windows.exe
+            SHA256SUMS.txt
+
+  publish:
+    needs: [detect, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-files
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${{ needs.detect.outputs.version }}"
+          pool="$(python3 -c "import json;print(json.load(open('src/arknights_recruit/data/recruit_pool.json'))['fingerprint'])")"
+          gh release create "v$version" \
+            --target "$GITHUB_SHA" \
+            --title "v$version" \
+            --generate-notes \
+            --notes "Bundled recruitment data fingerprint: \`$pool\`" \
+            ark-recruit-*-windows.exe SHA256SUMS.txt

@@ -48,6 +48,8 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+# The formatter owns layout; long string literals are fine.
+ignore = ["E501"]
 
 [tool.mypy]
 python_version = "3.11"

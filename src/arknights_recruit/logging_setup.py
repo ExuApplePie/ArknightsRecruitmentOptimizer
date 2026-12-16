@@ -16,7 +16,9 @@ def default_log_path() -> Path:
     return config_dir() / "ark-recruit.log"
 
 
-def setup_logging(cfg: LoggingConfig, *, verbose: int = 0, log_file: Path | None = None) -> Path | None:
+def setup_logging(
+    cfg: LoggingConfig, *, verbose: int = 0, log_file: Path | None = None
+) -> Path | None:
     """Configure the root logger. Returns the log file path, or None if file logging failed."""
     level = logging.DEBUG if verbose >= 1 else getattr(logging, cfg.level.upper())
     root = logging.getLogger()
