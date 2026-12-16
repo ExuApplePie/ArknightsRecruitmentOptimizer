@@ -13,3 +13,7 @@ a changed decision gets a new record that supersedes the old one.
 | [0005](0005-package-layout-and-configuration.md) | Package layout, Python version and TOML configuration | Accepted |
 | [0006](0006-fail-loudly-on-unrecognised-data.md) | Fail loudly on unrecognised data | Accepted |
 | [0007](0007-hotkeys-and-overlay-interaction.md) | Hotkeys and overlay interaction | Accepted |
+| [0008](0008-windows-capture-and-overlay.md) | Windows capture and overlay implementation | Accepted |
+| [0009](0009-hotkey-mechanism.md) | Hotkey mechanism: RegisterHotKey instead of a keyboard hook | Accepted |
+| [0010](0010-ci-cd-and-release-automation.md) | CI/CD and release automation | Accepted |
+| [0011](0011-testing-strategy.md) | Testing strategy | Accepted |
