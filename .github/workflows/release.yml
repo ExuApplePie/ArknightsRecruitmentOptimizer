@@ -76,9 +76,31 @@ jobs:
         run: |
           version="${{ needs.detect.outputs.version }}"
           pool="$(python3 -c "import json;print(json.load(open('src/arknights_recruit/data/recruit_pool.json'))['fingerprint'])")"
+          sha="$(cut -d' ' -f1 SHA256SUMS.txt)"
+          exe="ark-recruit-$version-windows.exe"
+          {
+            echo "## Download"
+            echo
+            echo "\`$exe\` is **not code-signed**, so Windows SmartScreen may say it \"might put your PC at risk\"."
+            echo "Choose *More info*, then *Run anyway*, or build it yourself (see \"Building from source\" in the README)."
+            echo
+            echo "SHA-256 of \`$exe\`:"
+            echo
+            echo "\`\`\`"
+            echo "$sha"
+            echo "\`\`\`"
+            echo
+            echo "Check your download in PowerShell; the two values must match (ignore upper or lower case):"
+            echo
+            echo "\`\`\`powershell"
+            echo "(Get-FileHash .\\$exe -Algorithm SHA256).Hash"
+            echo "\`\`\`"
+            echo
+            echo "Bundled recruitment data fingerprint: \`$pool\`"
+          } > notes.md
           gh release create "v$version" \
             --target "$GITHUB_SHA" \
             --title "v$version" \
             --generate-notes \
-            --notes "Bundled recruitment data fingerprint: \`$pool\`" \
+            --notes-file notes.md \
             ark-recruit-*-windows.exe SHA256SUMS.txt

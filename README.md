@@ -80,6 +80,53 @@ longest recruitment time that still allows 1★: 3:50:00 or less. `[solver] robo
 The "Move the mouse" card only appears when a screen has no answer yet; hovering over a tag
 while an answer is showing leaves the answer alone.
 
+## Building from source
+
+You need Windows, Python 3.11 or newer, and [Tesseract](https://github.com/UB-Mannheim/tesseract/wiki)
+(for fast reading; the default install folder is found automatically).
+
+Run it without building anything:
+
+```powershell
+git clone https://github.com/ExuApplePie/ArknightsRecruitmentOptimizer.git
+cd ArknightsRecruitmentOptimizer
+python -m venv .venv
+.venv\Scripts\activate
+pip install .
+ark-recruit doctor
+ark-recruit
+```
+
+Build your own `ark-recruit.exe` (this is what the release workflow does):
+
+```powershell
+pip install -e ".[dev]"
+python scripts/collect_tesseract.py build/tesseract "C:\Program Files\Tesseract-OCR"
+pyinstaller --clean --onefile --name ark-recruit --collect-data arknights_recruit `
+  --add-data "build/tesseract;tesseract" packaging/entry.py
+dist\ark-recruit.exe doctor
+```
+
+The exe appears in `dist\`. To check it matches a release, compare
+`(Get-FileHash dist\ark-recruit.exe).Hash` with the release's SHA-256: builds are not guaranteed to
+be byte-identical across machines, so a different hash from a self-build is normal; the release
+hash is for verifying the *download*.
+
+How the commands differ:
+
+| | Installed with pip | Built exe |
+|---|---|---|
+| Start | `ark-recruit` (or `python -m arknights_recruit`) | `dist\ark-recruit.exe`, or double-click |
+| Any subcommand | `ark-recruit doctor`, `ark-recruit config set ...` | `ark-recruit.exe doctor`, `ark-recruit.exe config set ...` |
+| Needs Python | yes | no |
+| Needs Tesseract installed | yes (or `tesseract_dir` set) | no, it is inside the exe |
+| `ark-recruit` on your PATH | only if the venv is active or Scripts is on PATH | no: use the full path or add the folder to PATH |
+| Update | `git pull`, then `pip install .` again | rebuild, or download a new release |
+| Settings | `%APPDATA%\ark-recruit\config.toml`, the same file for both | same |
+
+If you skip `collect_tesseract.py` and `--add-data`, the exe still builds but has no bundled OCR;
+it then looks for an installed Tesseract like a source install does, and `doctor` says so.
+
 ## Command line
 
 ```
