@@ -101,3 +101,24 @@ def test_doctor_exits_nonzero_when_ocr_is_missing(
     monkeypatch.setattr(classify, "OcrReader", NoOcr)
     assert main(["doctor"]) == EXIT_ERROR
     assert "PROBLEM" in capsys.readouterr().out
+
+
+def test_engine_accepts_relative_paths(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """CI collects Tesseract into the relative folder build/tesseract; Windows refuses a relative
+    DLL directory, so the engine must make its paths absolute itself."""
+    import pytest
+
+    from arknights_recruit.vision.tesseract_api import TesseractEngine, locate
+
+    found = locate(())
+    if found is None or not hasattr(__import__("os"), "add_dll_directory"):
+        pytest.skip("needs a Windows Tesseract installation")
+    dll, tessdata = found
+    import shutil
+
+    shutil.copytree(dll.parent, tmp_path / "t")
+    monkeypatch.chdir(tmp_path)
+    from pathlib import Path
+
+    engine = TesseractEngine(Path("t") / dll.name, Path("t") / "tessdata")
+    engine.close()

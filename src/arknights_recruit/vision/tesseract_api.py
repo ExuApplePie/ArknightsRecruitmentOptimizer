@@ -59,6 +59,7 @@ class TesseractEngine:
     """One loaded Tesseract instance. Calls are serialised; a scan needs only ~20 ms in total."""
 
     def __init__(self, dll: Path, tessdata: Path, language: str = "eng") -> None:
+        dll, tessdata = dll.resolve(), tessdata.resolve()  # add_dll_directory needs absolute paths
         if sys.platform == "win32":
             os.add_dll_directory(str(dll.parent))  # its dependencies sit beside it
         self._lib: Any = ctypes.CDLL(str(dll))
