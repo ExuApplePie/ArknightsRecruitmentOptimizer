@@ -13,8 +13,7 @@ dependencies = [
     "numpy>=1.26",
     "opencv-python-headless>=4.9",
     "pillow>=10.0",
-    "keyboard>=0.13.5; sys_platform == 'win32'",
-    "pywin32>=306; sys_platform == 'win32'",
+    "mss>=9.0; sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]
@@ -52,7 +51,12 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM"]
 ignore = ["E501"]
 
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.12"  # numpy 2.x stubs need 3.12 syntax; tests still run on 3.11
 strict = true
 files = ["src"]
-exclude = ["src/arknights_recruit/overlay", "src/arknights_recruit/hotkeys.py"]
+# The live app is Windows-only; checking as win32 lets mypy see ctypes.windll.
+platform = "win32"
+
+[[tool.mypy.overrides]]
+module = ["mss", "mss.*", "cv2", "cv2.*", "pytesseract", "pytesseract.*"]
+ignore_missing_imports = true

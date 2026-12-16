@@ -28,12 +28,13 @@ class TagReader(Protocol):
 
 class OverlayView(Protocol):
     def show(self, rows: list[OverlayRow]) -> None: ...
+    def hide(self) -> None: ...
     def toggle(self) -> None: ...
     def close(self) -> None: ...
 
 
 class RecruitApp:
-    """Owns one scan -> solve -> display cycle. Safe to trigger from any thread."""
+    """Owns the scan -> solve -> display cycle. Safe to trigger from any thread."""
 
     def __init__(
         self,
@@ -50,33 +51,57 @@ class RecruitApp:
         self.overlay = overlay
         self._lock = threading.Lock()
         self.last_tags: tuple[str, ...] = ()
+        self._auto_shown_for: tuple[str, ...] | None = None
 
+    # -- manual scan (hotkey) -------------------------------------------------------------
     def scan(self) -> list[OverlayRow]:
         with self._lock:
-            rows = self._scan_locked()
+            frame = self.source.grab()
+            if frame is None:
+                log.warning("Game window not found (pattern %r)", self.config.window.title_regex)
+                rows = [OverlayRow("Game window not found", "Is Arknights open?", "warning")]
+            else:
+                rows = self._rows_for(self.reader.read(frame))
         self.overlay.show(rows)
         return rows
 
-    def _scan_locked(self) -> list[OverlayRow]:
-        frame = self.source.grab()
-        if frame is None:
-            log.warning("Game window not found (title pattern %r)", self.config.window.title_regex)
-            return [
-                OverlayRow("Game window not found", "Is Arknights open and visible?", "warning")
-            ]
+    # -- automatic scan (opt-in) ----------------------------------------------------------
+    def auto_tick(self) -> None:
+        """One poll of auto-scan: show on a new readable recruitment screen, hide when it ends."""
+        if not self._lock.acquire(blocking=False):
+            return  # a manual scan is in progress
+        try:
+            frame = self.source.grab()
+            if frame is None:
+                return
+            result = self.reader.read(frame)
+            if not result.screen_found:
+                if self._auto_shown_for is not None:
+                    self._auto_shown_for = None
+                    self.overlay.hide()
+                return
+            if not self._is_reliable(result) or result.tags == self._auto_shown_for:
+                return  # unsure reads stay quiet in auto mode; repeats are not redrawn
+            rows = self._rows_for(result)
+            self._auto_shown_for = result.tags
+        finally:
+            self._lock.release()
+        self.overlay.show(rows)
 
-        result = self.reader.read(frame)
+    # -- shared ---------------------------------------------------------------------------
+    def _is_reliable(self, result: ScanResult) -> bool:
+        return (
+            len(result.detections) == EXPECTED_TAGS
+            and result.min_confidence >= self.config.detection.min_confidence
+        )
+
+    def _rows_for(self, result: ScanResult) -> list[OverlayRow]:
         if not result.screen_found:
             log.info("Frame does not look like the recruitment screen")
             return [
-                OverlayRow(
-                    "Recruitment screen not found", "Open a recruitment slot first", "warning"
-                )
+                OverlayRow("Recruitment screen not found", "Open a recruitment slot", "warning")
             ]
-        if (
-            len(result.detections) != EXPECTED_TAGS
-            or result.min_confidence < self.config.detection.min_confidence
-        ):
+        if not self._is_reliable(result):
             log.warning(
                 "Unsure read: %d tags, min confidence %.2f: %s",
                 len(result.detections),
@@ -88,7 +113,6 @@ class RecruitApp:
                     "Could not read the tags reliably", "Try again, or see the log", "warning"
                 )
             ]
-
         self.last_tags = result.tags
         log.info("Tags: %s", ", ".join(result.tags))
         found = highlights(

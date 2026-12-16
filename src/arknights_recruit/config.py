@@ -13,6 +13,8 @@ from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 from typing import Any
 
+from .hotkeys import parse_hotkey
+
 log = logging.getLogger(__name__)
 
 CORNERS = ("top-left", "top-right", "bottom-left", "bottom-right")
@@ -126,7 +128,11 @@ def _validate(cfg: Config) -> Config:
     if len({h.lower() for h in hotkeys}) != len(hotkeys):
         raise ConfigError("[hotkeys] each action needs a different key combination")
     for combo in hotkeys:
-        if "+" not in combo:
+        try:
+            parsed = parse_hotkey(combo)
+        except ValueError as exc:
+            raise ConfigError(f"[hotkeys] {exc}") from exc
+        if parsed.is_single_key:
             log.warning(
                 "Hotkey %r is a single key and will fire while you type in any app; "
                 "use a modifier combination such as ctrl+alt+r.",

@@ -48,6 +48,7 @@ def test_values_override_defaults() -> None:
         '[solver]\nminutes = "nine"',
         "[solver]\nrobot_one_star = 1",  # bool expected, int given
         '[hotkeys]\nscan = "ctrl+alt+r"\nquit = "ctrl+alt+r"',
+        '[hotkeys]\nscan = "ctrl+banana"',
         "this is = not [valid toml",
     ],
 )

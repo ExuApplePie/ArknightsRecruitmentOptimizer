@@ -36,10 +36,14 @@ class FakeOverlay:
     def __init__(self) -> None:
         self.shown: list[list[OverlayRow]] = []
         self.toggled = 0
+        self.hidden = 0
         self.closed = False
 
     def show(self, rows: list[OverlayRow]) -> None:
         self.shown.append(rows)
+
+    def hide(self) -> None:
+        self.hidden += 1
 
     def toggle(self) -> None:
         self.toggled += 1
@@ -124,3 +128,66 @@ def test_toggle_and_shutdown_reach_the_overlay(pool: RecruitPool) -> None:
     app.toggle_overlay()
     app.shutdown()
     assert overlay.toggled == 1 and overlay.closed
+
+
+class SequenceReader:
+    """Returns a different scan result on each call, like the screen changing over time."""
+
+    def __init__(self, results: list[ScanResult]) -> None:
+        self.results = list(results)
+
+    def read(self, frame: Any) -> ScanResult:
+        return self.results.pop(0)
+
+
+def make_auto_app(pool: RecruitPool, results: list[ScanResult]) -> tuple[RecruitApp, FakeOverlay]:
+    overlay = FakeOverlay()
+    return RecruitApp(pool, Config(), FakeSource(), SequenceReader(results), overlay), overlay
+
+
+GOOD = ScanResult(detections(FIVE), True)
+OTHER = ScanResult(detections(["Guard", "Medic", "Melee", "Ranged", "DPS"]), True)
+NO_SCREEN = ScanResult((), False)
+
+
+def test_auto_scan_shows_once_per_new_screen(pool: RecruitPool) -> None:
+    app, overlay = make_auto_app(pool, [GOOD, GOOD, GOOD])
+    for _ in range(3):
+        app.auto_tick()
+    assert len(overlay.shown) == 1  # repeats of the same tags are not redrawn
+
+
+def test_auto_scan_redraws_when_tags_change(pool: RecruitPool) -> None:
+    app, overlay = make_auto_app(pool, [GOOD, OTHER])
+    app.auto_tick()
+    app.auto_tick()
+    assert len(overlay.shown) == 2
+
+
+def test_auto_scan_hides_when_the_screen_goes_away(pool: RecruitPool) -> None:
+    app, overlay = make_auto_app(pool, [GOOD, NO_SCREEN, NO_SCREEN])
+    app.auto_tick()
+    app.auto_tick()
+    app.auto_tick()
+    assert overlay.hidden == 1  # hidden once, not on every poll
+
+
+def test_auto_scan_stays_quiet_on_unsure_reads(pool: RecruitPool) -> None:
+    unsure = ScanResult(detections(FIVE, 0.1), True)
+    app, overlay = make_auto_app(pool, [unsure])
+    app.auto_tick()
+    assert overlay.shown == []
+
+
+def test_auto_scan_shows_the_same_tags_again_after_leaving_the_screen(pool: RecruitPool) -> None:
+    app, overlay = make_auto_app(pool, [GOOD, NO_SCREEN, GOOD])
+    for _ in range(3):
+        app.auto_tick()
+    assert len(overlay.shown) == 2
+
+
+def test_auto_scan_skips_when_a_manual_scan_holds_the_lock(pool: RecruitPool) -> None:
+    app, overlay = make_auto_app(pool, [GOOD])
+    with app._lock:
+        app.auto_tick()
+    assert overlay.shown == []

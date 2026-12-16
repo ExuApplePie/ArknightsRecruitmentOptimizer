@@ -83,18 +83,22 @@ def resolve_tags(pool: RecruitPool, names: Sequence[str]) -> list[str]:
     return resolved
 
 
+def print_all(pool: RecruitPool, tags: list[str], minutes: int) -> None:
+    """Every useful combination, best guaranteed rarity first."""
+    results = sorted(all_combos(pool, tags, minutes), key=lambda r: (-r.min_rarity, r.tags))
+    for result in results:
+        names = format_operators(result.operators)
+        print(f"  {result.min_rarity}★+  {' + '.join(result.tags)}: {names}")
+    if not results:
+        print("  no combinations produce anyone")
+
+
 def _print_solution(
     pool: RecruitPool, tags: list[str], minutes: int, show_all: bool, stars: int, robots: bool
 ) -> None:
     print(f"Tags: {', '.join(tags)}   (duration {minutes // 60}:{minutes % 60:02d}:00)")
     if show_all:
-        results = sorted(all_combos(pool, tags, minutes), key=lambda r: (-r.min_rarity, r.tags))
-        for result in results:
-            print(
-                f"  {result.min_rarity}★+  {' + '.join(result.tags)}: {format_operators(result.operators)}"
-            )
-        if not results:
-            print("  no combinations produce anyone")
+        print_all(pool, tags, minutes)
         return
     found = highlights(
         pool, tags, minutes=minutes, min_guaranteed_stars=stars, include_robot_one_star=robots
