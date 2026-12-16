@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import sys
 from typing import Any
+
+import pytest
 
 from arknights_recruit.app import RecruitApp
 from arknights_recruit.config import Config
@@ -359,6 +362,7 @@ def test_rows_show_every_operator_by_default(pool: RecruitPool) -> None:
         assert "more" not in row.detail
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="the overlay module needs Windows")
 def test_guaranteed_five_and_six_star_rows_get_highlight_styling() -> None:
     from arknights_recruit.overlay.tk_overlay import BADGES, HIGHLIGHT_BACKGROUND
 
