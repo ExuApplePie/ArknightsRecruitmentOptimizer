@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "arknights-recruit"
-version = "0.2.0"
+version = "0.3.0"
 description = "Reads Arknights recruitment tags from the PC client and shows the best tag combinations in an overlay."
 readme = "README.md"
 requires-python = ">=3.11"
