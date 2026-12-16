@@ -46,14 +46,10 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
       - run: python -m pip install -e ".[dev]"
+      # Tesseract first, so the whole suite (including the OCR tests) runs rather than skipping.
+      - run: choco install tesseract --no-progress -y
       - run: python -m pytest
-      - name: Build
-        run: >
-          pyinstaller --clean --onefile --name ark-recruit
-          --collect-data arknights_recruit packaging/entry.py
-      - name: Smoke test
-        shell: bash
-        run: ./dist/ark-recruit.exe solve "Top Operator" Defender | grep -q Hoshiguma
+      - uses: ./.github/actions/build-exe
       - name: Name and checksum
         shell: bash
         run: |

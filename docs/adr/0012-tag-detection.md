@@ -64,3 +64,30 @@ package (`data/tag_templates.npz`, 22 KB). Adding a screenshot and its labels to
 * Tesseract on the whole frame: slow and noisy on the animated background.
 * Learned detector (YOLO etc.): heavy for a five-button layout that is geometrically regular.
 * Synthetic font templates: measured and rejected (see Evidence).
+
+
+## Update: OCR is the main reader, templates are a second opinion
+
+Live play showed template matching was the weak link. The game draws drifting dust particles
+over the panel, and templates exist for only some tags, so a speck or an unseen tag produced a
+confident wrong answer (for example Nuker read as Sniper). Across 37 real scans, Tesseract
+snapped to the fixed `ALL_TAGS` vocabulary (`vision/tags.py`, carried over from `main`) read
+36 exactly; the other was the mouse cursor covering a button.
+
+* Each button is read by Tesseract, then snapped to the nearest tag in `ALL_TAGS`. Only that
+  list can be returned, in the pool's spelling.
+* Tesseract is loaded into the process through its C API (`vision/tesseract_api.py`). Starting
+  the command-line program per button costs about 1.1 s each, which made 0.1 s impossible; the
+  in-process engine reads all five buttons in about 18 ms. The command-line wrapper remains as a
+  slow fallback. See `docs/PERFORMANCE.md`.
+* The release executable bundles Tesseract. `scripts/collect_tesseract.py` follows the import
+  table of `libtesseract-5.dll` and copies only the DLLs it needs plus `eng.traineddata`
+  (35 files, about 30 MB, against 69 MB for the full install), then loads that folder alone
+  and reads text from it so a missing DLL fails the build. The shared action
+  `.github/actions/build-exe` builds with `--add-data`, uninstalls the runner's own Tesseract
+  and smoke-tests `doctor` and `scan` so the test only passes if the bundled copy works.
+  `ark-recruit doctor` exits 1 when fast OCR is not active.
+* A template counts only as a near-exact (>= 0.93) second opinion when OCR is available.
+* An unreliable scan is retried on fresh frames (dust moves) and the best reading of each
+  button is kept. If the cursor covers a button the overlay says to move the mouse instead.
+* The overlay lists what was seen, marking doubtful tags with `?`.

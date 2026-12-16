@@ -6,6 +6,7 @@ this file only draws it.
 
 from __future__ import annotations
 
+import gc
 import logging
 import queue
 import tkinter as tk
@@ -28,8 +29,52 @@ KIND_COLOURS = {
     "robot": "#6fd0ff",
     "info": "#9aa4b2",
     "warning": "#ff6b6b",
+    "seen": "#7d8799",
 }
+# Rows whose *guaranteed* minimum is 5 or 6 stars stand out as a tinted card with an accent bar.
+HIGHLIGHT_BACKGROUND = {"star-6": "#3b2411", "star-5": "#38310f"}
+BADGES = {"star-6": "GUARANTEED 6★", "star-5": "GUARANTEED 5★"}
 FONT = "Segoe UI"
+PUMP_MS = 8  # how often queued overlay updates are drawn; this bounds the show latency
+
+
+def build_row_widgets(parent: tk.Misc, rows: list[OverlayRow], size: int) -> None:
+    """Draw `rows` into `parent` (shared by the overlay and the visual check in the tests)."""
+    for row in rows:
+        colour = KIND_COLOURS.get(row.kind, HEADING)
+        if row.kind == "seen":  # a small, quiet line rather than a headed row
+            tk.Label(
+                parent, text=row.heading, fg=colour, bg=BACKGROUND, anchor="w",
+                justify="left", font=(FONT, max(size - 3, 8)), wraplength=520,
+            ).pack(fill="x", padx=12, pady=(8, 0))  # fmt: skip
+            continue
+        tint = HIGHLIGHT_BACKGROUND.get(row.kind)
+        card = tk.Frame(parent, bg=tint or BACKGROUND)
+        card.pack(
+            fill="x",
+            padx=(8 if tint else 0, 8 if tint else 0),
+            pady=(8, 0) if not tint else (10, 2),
+        )
+        if tint:
+            tk.Frame(card, bg=colour, width=6).pack(side="left", fill="y")
+        body = tk.Frame(card, bg=tint or BACKGROUND)
+        body.pack(side="left", fill="x", expand=True, padx=(6, 4) if tint else (12, 12))
+        top = tk.Frame(body, bg=tint or BACKGROUND)
+        top.pack(fill="x", pady=(4, 0) if tint else 0)
+        tk.Label(
+            top, text=row.heading, fg=colour, bg=tint or BACKGROUND, anchor="w",
+            justify="left", font=(FONT, size, "bold"), wraplength=380 if tint else 520,
+        ).pack(side="left")  # fmt: skip
+        if row.kind in BADGES:
+            tk.Label(
+                top, text=BADGES[row.kind], fg="#14161a", bg=colour, padx=6,
+                font=(FONT, max(size - 4, 8), "bold"),
+            ).pack(side="right", padx=(8, 4))  # fmt: skip
+        if row.detail:
+            tk.Label(
+                body, text=row.detail, fg=DETAIL if not tint else HEADING, bg=tint or BACKGROUND,
+                anchor="w", justify="left", font=(FONT, size - 2), wraplength=520,
+            ).pack(fill="x", pady=(0, 4) if tint else 0)  # fmt: skip
 
 
 def _pretty(combo: str) -> str:
@@ -47,8 +92,8 @@ class TkOverlay:
     ) -> None:
         self._cfg = cfg
         self._hint = (
-            f"{_pretty(hotkeys.scan)} scan   {_pretty(hotkeys.toggle_overlay)} hide   "
-            f"{_pretty(hotkeys.quit)} quit"
+            f"{_pretty(hotkeys.toggle_watch)} watch on/off   {_pretty(hotkeys.scan)} scan once   "
+            f"{_pretty(hotkeys.toggle_overlay)} hide   {_pretty(hotkeys.quit)} quit"
         )
         self._locate_game = locate_game
         self._jobs: queue.Queue[Callable[[], None]] = queue.Queue()
@@ -78,9 +123,18 @@ class TkOverlay:
 
     def run(self) -> None:
         """Run the Tk loop on the calling thread until `close` is called."""
-        self._root.after(40, self._pump)
+        self._root.after(PUMP_MS, self._pump)
         self._root.mainloop()
         self._root.destroy()
+        # Tcl insists that its interpreter is deleted by the thread that made it. Other threads
+        # (hotkeys, the watch loop) still hold this object, so drop the Tk references here, on
+        # the Tk thread, and collect them now; otherwise the last reference can be released by
+        # another thread at exit and Python prints "Tcl_AsyncDelete: async handler deleted by
+        # the wrong thread".
+        self._root = None  # type: ignore[assignment]
+        while not self._jobs.empty():
+            self._jobs.get_nowait()
+        gc.collect()
 
     # -- Tk thread only -------------------------------------------------------------------
     def _pump(self) -> None:
@@ -91,7 +145,7 @@ class TkOverlay:
             pass
         except Exception:
             log.exception("Overlay update failed")
-        self._root.after(40, self._pump)
+        self._root.after(PUMP_MS, self._pump)
 
     def _clear(self) -> None:
         for child in self._root.winfo_children():
@@ -99,21 +153,10 @@ class TkOverlay:
 
     def _render(self, rows: list[OverlayRow]) -> None:
         self._clear()
-        size = self._cfg.font_size
-        for row in rows:
-            colour = KIND_COLOURS.get(row.kind, HEADING)
-            tk.Label(
-                self._root, text=row.heading, fg=colour, bg=BACKGROUND, anchor="w",
-                justify="left", font=(FONT, size, "bold"), wraplength=520,
-            ).pack(fill="x", padx=12, pady=(8, 0))  # fmt: skip
-            if row.detail:
-                tk.Label(
-                    self._root, text=row.detail, fg=DETAIL, bg=BACKGROUND, anchor="w",
-                    justify="left", font=(FONT, size - 2), wraplength=520,
-                ).pack(fill="x", padx=12)  # fmt: skip
+        build_row_widgets(self._root, rows, self._cfg.font_size)
         tk.Label(
             self._root, text=self._hint, fg="#6b7280", bg=BACKGROUND, anchor="w",
-            font=(FONT, max(size - 4, 8)),
+            font=(FONT, max(self._cfg.font_size - 4, 8)), wraplength=520, justify="left",
         ).pack(fill="x", padx=12, pady=(8, 8))  # fmt: skip
         self._has_content = True
         self._place_and_show()

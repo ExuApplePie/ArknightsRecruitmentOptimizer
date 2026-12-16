@@ -73,6 +73,17 @@ def client_rect_on_screen(hwnd: int) -> Rect:
     return Rect(origin.x, origin.y, origin.x + rect.right, origin.y + rect.bottom)
 
 
+def window_info(hwnd: int, title: str) -> WindowInfo | None:
+    """`hwnd` as a WindowInfo if it is still a visible, non-minimised window, else None.
+
+    A cheap re-check of a window found earlier (a few calls) instead of a full search.
+    """
+    if not user32.IsWindow(hwnd) or not user32.IsWindowVisible(hwnd) or user32.IsIconic(hwnd):
+        return None
+    client = client_rect_on_screen(hwnd)
+    return WindowInfo(hwnd, title, client) if client.area > 0 else None
+
+
 def find_window(pattern: re.Pattern[str]) -> WindowInfo | None:
     """The largest visible, non-minimised top-level window whose title matches `pattern`."""
     matches: list[WindowInfo] = []
@@ -90,6 +101,14 @@ def find_window(pattern: re.Pattern[str]) -> WindowInfo | None:
     callback = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)(visit)
     user32.EnumWindows(callback, 0)
     return max(matches, key=lambda w: w.client.area, default=None)
+
+
+def cursor_pos() -> tuple[int, int] | None:
+    """Mouse position in physical screen pixels."""
+    point = wintypes.POINT()
+    if not user32.GetCursorPos(ctypes.byref(point)):
+        return None
+    return point.x, point.y
 
 
 def root_hwnd(child_hwnd: int) -> int:

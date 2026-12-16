@@ -60,7 +60,7 @@ class Highlight:
     """A combination worth showing on the overlay, and why."""
 
     result: ComboResult
-    reason: str  # "guaranteed-<n>-star" or "robot-1-star"
+    reason: str  # "guaranteed-<n>-star", "robot-1-star" or "one-star-only" (no Robot tag)
     sort_key: tuple[int, int, int] = field(default=(0, 0, 0))
 
 

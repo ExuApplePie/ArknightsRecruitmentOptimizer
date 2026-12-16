@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import difflib
 import logging
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -99,6 +100,11 @@ class TemplateBank:
     def tags(self) -> set[str]:
         return set(self.templates)
 
+    def restricted_to(self, vocabulary: Iterable[str]) -> TemplateBank:
+        """A bank holding only the templates of tags in `vocabulary` (dash spelling ignored)."""
+        allowed = {canonical(t) for t in vocabulary}
+        return TemplateBank({k: v for k, v in self.templates.items() if k in allowed})
+
     def classify(self, image: Any, min_similarity: float = 0.80) -> Reading:
         best: dict[str, float] = {}
         for tag, variants in self.templates.items():
@@ -106,11 +112,16 @@ class TemplateBank:
         ranked = sorted(best.items(), key=lambda kv: kv[1], reverse=True)
         if not ranked or ranked[0][1] < min_similarity:
             return Reading(None, 0.0, "template")
+        top = ranked[0][1]
         runner_up = ranked[1][1] if len(ranked) > 1 else 0.0
+        margin = top - runner_up
         # Margin, scaled so a 0.15 lead counts as fully certain.
-        return Reading(
-            ranked[0][0], float(np.clip((ranked[0][1] - runner_up) / 0.15, 0, 1)), "template"
-        )
+        confidence = margin / 0.15
+        # Look-alike pairs (Medic/Melee, Sniper/Starter) keep a small margin even on a
+        # near-exact match, so a very strong absolute match with a clear lead is trusted too.
+        if margin >= 0.03:
+            confidence = max(confidence, (top - 0.90) / 0.08)
+        return Reading(ranked[0][0], float(np.clip(confidence, 0, 1)), "template")
 
     def save(self, path: Path = TEMPLATE_FILE) -> None:
         arrays: dict[str, Any] = {}
@@ -130,22 +141,77 @@ class TemplateBank:
         return cls(out)
 
 
-class OcrReader:
-    """Tesseract, snapped to the known tag names. Absent tesseract simply means no fallback."""
+TESSERACT_LOCATIONS = (
+    r"C:\Program Files\Tesseract-OCR\tesseract.exe",
+    r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
+)
 
-    def __init__(self, vocabulary: Iterable[str]) -> None:
+
+class OcrReader:
+    """Tesseract, snapped to the fixed tag vocabulary. Absent tesseract means no OCR.
+
+    Prefers the in-process engine (about 4 ms per button); falls back to the ``pytesseract``
+    command-line wrapper (about 1 s per button, one process each) if only that is installed.
+    """
+
+    def __init__(self, vocabulary: Iterable[str], tesseract_dir: str = "") -> None:
+        from .tesseract_api import open_engine
+
         self.vocabulary = [canonical(t) for t in vocabulary]
         self.available = False
+        self.backend = "none"
+        self._engine = open_engine([tesseract_dir])
+        self._tess: Any = None
+        if self._engine is not None:
+            self.available, self.backend = True, "in-process"
+            log.info("Tesseract OCR loaded in-process")
+            return
         try:
             import pytesseract
 
-            pytesseract.get_tesseract_version()
+            self._connect(pytesseract)
             self._tess = pytesseract
-            self.available = True
+            self.available, self.backend = True, "subprocess"
+            log.warning("Tesseract runs as a separate process per tag (slow, about 1 s each)")
         except Exception as exc:  # missing module or missing binary
-            log.info(
-                "Tesseract fallback unavailable (%s); unknown tags will be reported unreadable", exc
+            log.warning(
+                "Tesseract OCR unavailable (%s). Only tags with a template image can be read, "
+                "and unknown tags will show as '?'. Install Tesseract (and see the "
+                "tesseract_dir setting) to fix.",
+                exc,
             )
+
+    @property
+    def parallel(self) -> bool:
+        """Whether reading several buttons at once helps (it does only for subprocesses)."""
+        return self.backend == "subprocess"
+
+    def warm_up(self) -> None:
+        """Run once on a blank image so the first real scan does not pay start-up costs."""
+        if self.available:
+            # Real text, not a blank page: Tesseract prints diagnostics for an empty image.
+            canvas = np.full((60, 200), 255, np.uint8)
+            cv2.putText(canvas, "Tag", (20, 45), cv2.FONT_HERSHEY_SIMPLEX, 1.4, 0, 3)
+            self._text(canvas)
+
+    def _text(self, padded: Any) -> str:
+        if self._engine is not None:
+            return self._engine.read_line(padded)
+        return str(self._tess.image_to_string(padded, config="--psm 7"))
+
+    @staticmethod
+    def _connect(pytesseract: Any) -> None:
+        """Find the tesseract binary, also when it is installed but not on PATH."""
+        try:
+            pytesseract.get_tesseract_version()
+            return
+        except Exception:
+            for location in TESSERACT_LOCATIONS:
+                if Path(location).exists():
+                    pytesseract.pytesseract.tesseract_cmd = location
+                    pytesseract.get_tesseract_version()
+                    return
+            raise
 
     def classify(self, crop: Any) -> Reading:
         if not self.available:
@@ -153,15 +219,22 @@ class OcrReader:
         gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY) if crop.ndim == 3 else crop
         h, w = gray.shape
         inner = cv2.resize(
-            gray[int(0.08 * h) : int(0.92 * h), int(0.03 * w) : int(0.97 * w)],
+            gray[int(0.12 * h) : int(0.88 * h), int(0.04 * w) : int(0.96 * w)],
             None,
             fx=3,
             fy=3,
             interpolation=cv2.INTER_CUBIC,
         )
-        inverted = cv2.normalize(255 - inner, np.empty_like(inner), 0, 255, cv2.NORM_MINMAX)
+        # Light text on a dark button -> dark text on white, which Tesseract prefers.
+        inverted = 255 - cv2.normalize(inner, np.empty_like(inner), 0, 255, cv2.NORM_MINMAX)
         padded = cv2.copyMakeBorder(inverted, 20, 20, 20, 20, cv2.BORDER_CONSTANT, value=255)
-        text = canonical(self._tess.image_to_string(padded, config="--psm 7").strip())
+        return self.snap(self._text(padded))
+
+    def snap(self, raw: str) -> Reading:
+        """Nearest vocabulary tag to the OCR text; the confidence is the lead over the next."""
+        text = re.sub(r"^[^A-Za-z]+|[^A-Za-z]+$", "", canonical(raw.strip()))  # dust, stray marks
+        if not text:
+            return Reading(None, 0.0, "ocr")
         scored = sorted(
             (
                 (difflib.SequenceMatcher(None, text.casefold(), v.casefold()).ratio(), v)
@@ -171,8 +244,8 @@ class OcrReader:
         )
         if not scored or scored[0][0] < 0.75:
             return Reading(None, 0.0, "ocr")
+        best, tag = scored[0]
         runner_up = scored[1][0] if len(scored) > 1 else 0.0
-        # An exact OCR hit is strong evidence; a near miss that is close to another tag is not.
-        return Reading(
-            scored[0][1], float(np.clip((scored[0][0] - runner_up) / 0.3, 0, 1)) * 0.9, "ocr"
-        )
+        if best == 1.0:  # the text is exactly a known tag
+            return Reading(tag, 1.0, "ocr")
+        return Reading(tag, float(np.clip((best - runner_up) / 0.3, 0, 1)) * 0.9, "ocr")

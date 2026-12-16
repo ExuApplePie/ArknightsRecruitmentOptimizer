@@ -21,7 +21,7 @@ verify = ["playwright>=1.40"]
 # Text fallback when template matching is unsure.
 # pytesseract pulls in Pillow, so a patched floor is required here.
 ocr = ["pytesseract>=0.3.10", "pillow>=12.0"]
-dev = ["pytest>=8", "ruff>=0.5", "mypy>=1.10", "pyinstaller>=6.5"]
+dev = ["pytest>=8", "ruff>=0.5", "mypy>=1.10", "pyinstaller>=6.5", "pefile>=2023.2"]
 
 [project.scripts]
 ark-recruit = "arknights_recruit.cli:main"

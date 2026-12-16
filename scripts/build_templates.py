@@ -9,6 +9,7 @@ teach the reader a new tag or a new theme.
 
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 
@@ -22,6 +23,13 @@ FIXTURES = Path(__file__).resolve().parent.parent / "tests" / "fixtures"
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--samples",
+        type=Path,
+        help="also learn from button pictures saved by collect_tag_samples (<folder>/<Tag>/*.png)",
+    )
+    args = parser.parse_args()
     manifest = json.loads((FIXTURES / "manifest.json").read_text())
     bank: dict[str, list[np.ndarray]] = {}
     for name, info in manifest.items():
@@ -34,6 +42,14 @@ def main() -> None:
             image = normalize_button(cv2.imread(str(FIXTURES / name))[y : y + h, x : x + w])
             assert image is not None, (name, tag)
             bank.setdefault(tag, []).append(image)
+    if args.samples is not None:
+        for folder in sorted(p for p in args.samples.iterdir() if p.is_dir()):
+            for picture in sorted(folder.glob("*.png")):
+                image = normalize_button(cv2.imread(str(picture)))
+                if image is None:
+                    print(f"skipped {picture}: no readable text")
+                    continue
+                bank.setdefault(folder.name, []).append(image)
     # Collapse near-duplicates: keep the first template of each distinct width bucket.
     kept: dict[str, list[np.ndarray]] = {}
     for tag, images in bank.items():

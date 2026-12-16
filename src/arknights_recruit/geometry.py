@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 
@@ -41,3 +42,21 @@ def place_overlay(
     x = min(max(x, area.left), max(area.right - width, area.left))
     y = min(max(y, area.top), max(area.bottom - height, area.top))
     return x, y
+
+
+def cursor_covers(
+    cursor: tuple[int, int] | None,
+    boxes: Iterable[tuple[int, int, int, int]],
+    frame_height: int,
+) -> bool:
+    """Whether the game's mouse cursor sprite overlaps any `(x, y, w, h)` box in the frame.
+
+    The hotspot is the arrow's tip; the sprite hangs down and to the right of it, about 8% of the
+    frame height each way. Positions are in frame pixels.
+    """
+    if cursor is None:
+        return False
+    cx, cy = cursor
+    reach, slack = int(0.085 * frame_height), int(0.01 * frame_height)
+    left, top, right, bottom = cx - slack, cy - slack, cx + reach, cy + reach
+    return any(x < right and x + w > left and y < bottom and y + h > top for x, y, w, h in boxes)

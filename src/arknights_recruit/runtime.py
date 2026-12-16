@@ -7,7 +7,7 @@ import sys
 import threading
 from pathlib import Path
 
-from .config import Config, config_dir
+from .config import Config, config_dir, default_config_path, ensure_config_file
 from .models import OverlayRow, RecruitPool
 from .rows import build_rows
 from .solver import highlights
@@ -64,6 +64,12 @@ def run_live(pool: RecruitPool, cfg: Config) -> int:
     from .vision import build_reader
 
     winapi.enable_dpi_awareness()
+    try:  # first run: leave a commented settings file where the user can find it
+        config_path, created = ensure_config_file(default_config_path())
+        if created:
+            log.info("Wrote default settings to %s", config_path)
+    except OSError:
+        log.warning("Could not create the settings file", exc_info=True)
     capture = WindowCapture(cfg.window.title_regex)
     overlay = TkOverlay(cfg.overlay, cfg.hotkeys, capture.window_rect)
     failures = config_dir() / "failures" if cfg.detection.save_failures else None
@@ -72,43 +78,43 @@ def run_live(pool: RecruitPool, cfg: Config) -> int:
     def scan_in_background() -> None:
         threading.Thread(target=app.scan, name="scan", daemon=True).start()
 
+    def toggle_watch() -> None:
+        app.toggle_watching()
+
     listener = HotkeyListener(
         {
             "scan": (parse_hotkey(cfg.hotkeys.scan), scan_in_background),
             "toggle overlay": (parse_hotkey(cfg.hotkeys.toggle_overlay), app.toggle_overlay),
+            "watch": (parse_hotkey(cfg.hotkeys.toggle_watch), toggle_watch),
             "quit": (parse_hotkey(cfg.hotkeys.quit), app.shutdown),
         }
     )
     conflicts = listener.start()
     notes = [
-        OverlayRow("Arknights recruit helper ready", "Open a recruitment slot, then scan", "info")
+        OverlayRow(
+            "Arknights recruit helper ready",
+            f"Press {cfg.hotkeys.toggle_watch} to watch (reads every recruitment screen by "
+            f"itself) or {cfg.hotkeys.scan} to scan once. "
+            "Change keys: run `ark-recruit config open`",
+            "info",
+        )
     ]
     if conflicts:
         notes.append(
             OverlayRow(
                 "Hotkey already in use: " + ", ".join(conflicts),
-                "Change it in the config file",
+                "Run `ark-recruit config set hotkeys.scan <keys>` or `config open`",
                 "warning",
             )
         )
     overlay.show(notes)
 
-    stop = threading.Event()
-    if cfg.detection.auto_scan:
-        log.info("Auto-scan every %.1fs", cfg.detection.auto_scan_interval_seconds)
-
-        def auto_loop() -> None:
-            while not stop.wait(cfg.detection.auto_scan_interval_seconds):
-                try:
-                    app.auto_tick()
-                except Exception:
-                    log.exception("Auto-scan failed")
-
-        threading.Thread(target=auto_loop, name="auto-scan", daemon=True).start()
+    if cfg.detection.auto_scan:  # start in watch mode without a key press
+        app.start_watching()
 
     try:
         overlay.run()
     finally:
-        stop.set()
+        app.stop_watching_quietly()
         listener.stop()
     return 0

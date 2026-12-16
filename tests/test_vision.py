@@ -98,3 +98,206 @@ def test_unknown_tag_is_reported_unreadable_not_guessed() -> None:
 def test_bundled_templates_cover_the_seen_tags() -> None:
     seen = {canonical(t) for i in RECRUIT.values() for t in i["tags"]}
     assert seen <= TemplateBank.load().tags
+
+
+def test_reader_reports_tags_in_the_fixed_vocabulary_spelling() -> None:
+    """Dashed tags come back with ASCII hyphens, as the pool and ALL_TAGS spell them."""
+    from arknights_recruit.vision.tags import ALL_TAGS
+
+    bank = TemplateBank.load().restricted_to(ALL_TAGS)
+    reader = ScreenTagReader(bank, vocabulary=ALL_TAGS)
+    for name, info in RECRUIT.items():
+        assert list(reader.read(load(name)).tags) == info["tags"], name
+
+
+def test_fixed_vocabulary_matches_the_pool() -> None:
+    from arknights_recruit.pool import load_pool
+    from arknights_recruit.vision.tags import ALL_TAGS
+
+    assert set(ALL_TAGS) <= set(load_pool().tags)
+
+
+@pytest.mark.parametrize("name", sorted(RECRUIT))
+def test_lookalike_tags_are_not_flagged_unsure(name: str) -> None:
+    """Medic/Melee and Sniper/Starter read correctly and must clear the default threshold."""
+    result = ScreenTagReader(TemplateBank.load()).read(load(name))
+    for d in result.detections:
+        if d.tag in {"Medic", "Melee", "Sniper", "Starter"}:
+            assert d.confidence >= 0.6, (d.tag, d.confidence)
+
+
+def _ocr_or_skip():  # type: ignore[no-untyped-def]
+    from arknights_recruit.vision.classify import OcrReader
+    from arknights_recruit.vision.tags import ALL_TAGS
+
+    ocr = OcrReader(ALL_TAGS)
+    if not ocr.available:
+        pytest.skip("Tesseract is not installed")
+    return ocr, ALL_TAGS
+
+
+@pytest.mark.parametrize("name", sorted(n for n in RECRUIT if "1440p" in n))
+def test_ocr_alone_reads_1440p_screens(name: str) -> None:
+    """OCR snapped to the fixed vocabulary is the main reader; it needs no templates."""
+    ocr, vocabulary = _ocr_or_skip()
+    result = ScreenTagReader(TemplateBank({}), ocr, vocabulary=vocabulary).read(load(name))
+    assert list(result.tags) == RECRUIT[name]["tags"]
+    assert result.min_confidence >= 0.6
+
+
+@pytest.mark.parametrize("name", sorted(RECRUIT))
+def test_ocr_with_templates_reads_every_bundled_screen(name: str) -> None:
+    """The real combination: where OCR trips over a speck, a near-exact template covers it."""
+    ocr, vocabulary = _ocr_or_skip()
+    bank = TemplateBank.load().restricted_to(vocabulary)
+    result = ScreenTagReader(bank, ocr, vocabulary=vocabulary).read(load(name))
+    assert list(result.tags) == RECRUIT[name]["tags"]
+    assert result.min_confidence >= 0.6
+
+
+def test_ocr_snaps_noisy_text_to_the_vocabulary() -> None:
+    from arknights_recruit.vision.classify import OcrReader
+    from arknights_recruit.vision.tags import ALL_TAGS
+
+    ocr = OcrReader(ALL_TAGS)
+    assert ocr.snap("- Sniper").tag == "Sniper"
+    assert ocr.snap("Fast–Redeploy").tag == "Fast–Redeploy"  # canonical (en dash) form
+    assert ocr.snap("specialist").tag == "Specialist"
+    assert ocr.snap("  ").tag is None
+    assert ocr.snap("Xyzzyq").tag is None
+
+
+# --- latency: the hotkey-to-result budget is 100 ms (see docs/PERFORMANCE.md) ----------------
+
+
+def _in_process_reader():  # type: ignore[no-untyped-def]
+    from arknights_recruit.vision.classify import OcrReader
+    from arknights_recruit.vision.tags import ALL_TAGS
+
+    ocr = OcrReader(ALL_TAGS)
+    if ocr.backend != "in-process":
+        pytest.skip("needs the in-process Tesseract engine (libtesseract)")
+    ocr.warm_up()
+    return ScreenTagReader(TemplateBank.load().restricted_to(ALL_TAGS), ocr, vocabulary=ALL_TAGS)
+
+
+def test_reading_a_frame_fits_the_latency_budget() -> None:
+    """Reading all five buttons must stay far below 100 ms.
+
+    Measured about 30 ms. The limit is 100 ms so a slow CI machine does not flake, yet a
+    regression to one Tesseract process per button (about 1.7 s) fails it by a wide margin.
+    """
+    import statistics
+    import time
+
+    reader = _in_process_reader()
+    frame = load("recruit_1440p_8df59e2a.webp")
+    samples = []
+    for _ in range(7):
+        start = time.perf_counter()
+        reader.read(frame)
+        samples.append(time.perf_counter() - start)
+    assert statistics.median(samples) < 0.100, samples
+
+
+def test_solving_and_building_rows_is_negligible(pool) -> None:  # type: ignore[no-untyped-def]
+    import time
+
+    from arknights_recruit.rows import build_rows
+    from arknights_recruit.solver import highlights
+
+    start = time.perf_counter()
+    for _ in range(10):
+        build_rows(highlights(pool, ["Top Operator", "Robot", "Healing", "Defender", "Starter"]), 8)
+    assert (time.perf_counter() - start) / 10 < 0.020
+
+
+# --- finding Tesseract (a packaged exe cannot assume where it is installed) ------------------
+
+
+def test_locate_needs_both_the_library_and_the_language_data(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from arknights_recruit.vision import tesseract_api
+
+    (tmp_path / "libtesseract-5.dll").write_bytes(b"")
+    assert tesseract_api.locate([tmp_path]) is None or tesseract_api.locate([tmp_path])[1] != (
+        tmp_path / "tessdata"
+    )  # no eng.traineddata yet, so this folder must not be chosen
+    (tmp_path / "tessdata").mkdir()
+    (tmp_path / "tessdata" / "eng.traineddata").write_bytes(b"")
+    found = tesseract_api.locate([tmp_path])
+    assert found == (tmp_path / "libtesseract-5.dll", tmp_path / "tessdata")
+
+
+def test_configured_folder_is_searched_before_the_defaults(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from arknights_recruit.vision import tesseract_api
+
+    assert tesseract_api.candidate_dirs([tmp_path])[0] == tmp_path
+
+
+def test_missing_tesseract_degrades_instead_of_crashing(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """No engine and no pytesseract: OCR reports unavailable and every read is just 'no text'."""
+    import builtins
+
+    from arknights_recruit.vision import tesseract_api
+    from arknights_recruit.vision.classify import OcrReader
+    from arknights_recruit.vision.tags import ALL_TAGS
+
+    monkeypatch.setattr(tesseract_api, "open_engine", lambda extra=(): None)
+    real_import = builtins.__import__
+
+    def no_pytesseract(name, *args, **kwargs):  # type: ignore[no-untyped-def]
+        if name == "pytesseract":
+            raise ModuleNotFoundError(name)
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", no_pytesseract)
+    ocr = OcrReader(ALL_TAGS)
+    assert not ocr.available and ocr.backend == "none"
+    assert ocr.classify(load("recruit_1440p_8df59e2a.webp")[0:80, 0:200]).tag is None
+    ocr.warm_up()  # must be a no-op, not an error
+
+
+def test_samples_are_saved_only_for_tags_without_a_template(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    import numpy as np
+
+    from arknights_recruit.vision.samples import PER_TAG, SampleCollector
+
+    crop = np.full((80, 260, 3), 40, np.uint8)
+    collector = SampleCollector(tmp_path)
+    assert not collector.offer("Slow", 0.5, crop)  # not sure of the name: not saved
+    for _ in range(PER_TAG + 2):
+        collector.offer("Slow", 1.0, crop)
+    assert len(list((tmp_path / "Slow").glob("*.png"))) == PER_TAG  # capped
+    assert SampleCollector(tmp_path).offer("Slow", 1.0, crop) is False  # the cap survives restarts
+    assert collector.offer("Crowd-Control", 1.0, crop)
+    assert (tmp_path / "Crowd-Control").is_dir()
+
+
+def test_reader_collects_only_unknown_tags_when_enabled(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    import cv2
+
+    from arknights_recruit.vision.classify import OcrReader, TemplateBank
+    from arknights_recruit.vision.reader import ScreenTagReader
+    from arknights_recruit.vision.samples import SampleCollector
+    from arknights_recruit.vision.tags import ALL_TAGS
+
+    ocr = OcrReader(ALL_TAGS)
+    if not ocr.available:
+        import pytest
+
+        pytest.skip("OCR not available")
+    full = TemplateBank.load().restricted_to(ALL_TAGS)
+    # Pretend two tags have no template yet (every tag in the fixtures has one).
+    bank = TemplateBank({k: v for k, v in full.templates.items() if k not in {"Guard", "Sniper"}})
+    reader = ScreenTagReader(bank, ocr, ALL_TAGS, SampleCollector(tmp_path))
+    read: set[str] = set()
+    for path in sorted(FIXTURES.glob("*1440p*.webp")):
+        read |= {d.tag for d in reader.read(cv2.imread(str(path))).detections if d.tag != "?"}
+    saved = {p.name for p in tmp_path.iterdir()}
+    missing = {t for t in read if t.replace("-", "–") not in bank.tags}
+    assert saved == {"Guard", "Sniper"} == missing  # only tags without a template were saved
+    assert not saved & {t for t in read if t.replace("-", "–") in bank.tags}
+    quiet = tmp_path / "quiet"
+    frame = cv2.imread(str(next(iter(sorted(FIXTURES.glob("*1440p*.webp"))))))
+    ScreenTagReader(bank, ocr, ALL_TAGS).read(frame)  # no collector: nothing written
+    assert not quiet.exists()

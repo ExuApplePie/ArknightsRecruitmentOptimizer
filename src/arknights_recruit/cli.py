@@ -5,13 +5,21 @@ from __future__ import annotations
 import argparse
 import difflib
 import logging
+import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 
 from . import __version__
 from .build_pool import UPSTREAM_REF, PoolBuildError, build_from_upstream
-from .config import DEFAULT_CONFIG_TEXT, ConfigError, default_config_path, load_config
+from .config import (
+    ConfigError,
+    LoggingConfig,
+    default_config_path,
+    ensure_config_file,
+    load_config,
+    set_setting,
+)
 from .logging_setup import setup_logging
 from .models import RecruitPool
 from .pool import PoolError, load_pool, save_pool
@@ -61,10 +69,18 @@ def _parser() -> argparse.ArgumentParser:
     )
     check.add_argument("--ref", default=UPSTREAM_REF)
 
+    sub.add_parser(
+        "doctor",
+        help="check the install: settings, hotkeys, text recognition (exit 1 if OCR is slow/missing)",
+    )
     config = sub.add_parser("config", help="create or locate the settings file")
     config_sub = config.add_subparsers(dest="config_command", required=True)
     config_sub.add_parser("path", help="print where the settings file lives")
     config_sub.add_parser("init", help="write a commented settings file if none exists")
+    config_sub.add_parser("open", help="open the settings file in your editor (creating it)")
+    set_ = config_sub.add_parser("set", help="change one setting, e.g. hotkeys.scan ctrl+shift+s")
+    set_.add_argument("key", help="section.key, for example hotkeys.scan")
+    set_.add_argument("value", help="new value; hotkeys look like ctrl+alt+r")
     return parser
 
 
@@ -158,13 +174,53 @@ def _cmd_config(args: argparse.Namespace) -> int:
     if args.config_command == "path":
         print(path)
         return EXIT_OK
-    if path.exists():
-        print(f"{path} already exists; leaving it alone.")
+    if args.config_command == "set":
+        path, _ = ensure_config_file(path)
+        updated = set_setting(path.read_text(encoding="utf-8"), args.key, args.value)
+        path.write_text(updated, encoding="utf-8")
+        print(f"Set {args.key} in {path}. Restart the app for it to take effect.")
         return EXIT_OK
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(DEFAULT_CONFIG_TEXT, encoding="utf-8")
-    print(f"Wrote {path}")
+    path, created = ensure_config_file(path)
+    if args.config_command == "open":
+        print(f"Opening {path}. Restart the app after saving.")
+        if sys.platform == "win32":
+            os.startfile(path)  # noqa: S606 - opens the user's own settings file
+        else:
+            print("Open it with your editor.")
+        return EXIT_OK
+    print(f"Wrote {path}" if created else f"{path} already exists; leaving it alone.")
     return EXIT_OK
+
+
+def _cmd_doctor(args: argparse.Namespace) -> int:
+    from .vision.classify import OcrReader, TemplateBank
+    from .vision.tags import ALL_TAGS
+    from .vision.tesseract_api import locate
+
+    cfg = load_config(args.config)
+    path = args.config or default_config_path()
+    print(f"arknights-recruit {__version__}")
+    print(f"settings file : {path} ({'exists' if path.exists() else 'not created yet'})")
+    print(
+        f"hotkeys       : scan {cfg.hotkeys.scan}, watch {cfg.hotkeys.toggle_watch}, "
+        f"toggle {cfg.hotkeys.toggle_overlay}, "
+        f"quit {cfg.hotkeys.quit}"
+    )
+    print(
+        f"image templates: {len(TemplateBank.load().restricted_to(ALL_TAGS).tags)} of {len(ALL_TAGS)} tags"
+    )
+    found = locate([cfg.detection.tesseract_dir])
+    print(f"tesseract     : {found[0].parent if found else 'not found'}")
+    ocr = OcrReader(ALL_TAGS, cfg.detection.tesseract_dir)
+    print(f"text reading  : {ocr.backend}")
+    if ocr.backend == "in-process":
+        print("OK: fast in-process OCR is active (a scan takes well under 0.1 s).")
+        return EXIT_OK
+    print(
+        "PROBLEM: in-process OCR is not available. Scans will be slow or limited to tags with "
+        "an image template. Install Tesseract or set [detection] tesseract_dir."
+    )
+    return EXIT_ERROR
 
 
 def _cmd_run_or_scan(args: argparse.Namespace) -> int:
@@ -183,14 +239,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     command = args.command or "run"
     args.command = command
     try:
+        if command == "config":  # these create or edit the file, so it may not exist yet
+            setup_logging(LoggingConfig(), verbose=args.verbose)
+            return _cmd_config(args)
         cfg = load_config(args.config)
         setup_logging(cfg.logging, verbose=args.verbose)
+        if command == "doctor":
+            return _cmd_doctor(args)
         if command == "solve":
             return _cmd_solve(args)
         if command == "data":
             return _cmd_data(args)
-        if command == "config":
-            return _cmd_config(args)
         return _cmd_run_or_scan(args)
     except (ConfigError, PoolError, PoolBuildError, ValueError, OSError) as exc:
         log.debug("command failed", exc_info=True)

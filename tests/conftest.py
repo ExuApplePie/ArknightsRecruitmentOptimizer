@@ -12,7 +12,7 @@ from arknights_recruit.models import RecruitPool
 TAGS = [
     (1, "Guard"), (2, "Sniper"), (3, "Defender"), (4, "Medic"), (6, "Caster"), (7, "Specialist"), (8, "Vanguard"), (9, "Melee"), (10, "Ranged"),
     (11, "Top Operator"), (14, "Senior Operator"), (15, "Healing"), (17, "Starter"),
-    (19, "DPS"), (22, "Defense"), (28, "Robot"), (1012, "Male"),
+    (19, "DPS"), (22, "Defense"), (28, "Robot"), (1012, "Male"), (1020, "Elemental"),
 ]  # fmt: skip
 
 RECRUIT_DETAIL = (
@@ -41,7 +41,9 @@ def make_characters() -> dict[str, Any]:
     return {
         "char_285_medic2": _char("Lancet-2", 1, "MEDIC", "RANGED", ["Robot", "Healing"]),
         # The game stores this name with literal quotes; the recruit list does not.
-        "char_4000_jnight": _char("'Justice Knight'", 1, "SNIPER", "RANGED", ["Robot"]),
+        "char_4000_jnight": _char(
+            "'Justice Knight'", 1, "SNIPER", "RANGED", ["Robot", "Elemental"]
+        ),
         "char_502_nblade": _char("Yato", 2, "PIONEER", "MELEE", ["Starter"]),
         "char_i1": _char("Popukar", 3, "WARRIOR", "MELEE", ["DPS"]),
         "char_i2": _char("Beanstalk", 3, "PIONEER", "MELEE", []),

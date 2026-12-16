@@ -85,7 +85,9 @@ def test_scan_shows_highlights(pool: RecruitPool) -> None:
     app, overlay = make_app(pool, FakeSource(), ScanResult(detections(FIVE), True))
     rows = app.scan()
     assert rows and rows[0].kind == "star-6"
-    assert overlay.shown == [rows]
+    # A 'Scanning…' acknowledgement is drawn first, then the result.
+    assert [r[0].heading for r in overlay.shown][0] == "Scanning…"
+    assert overlay.shown[-1] == rows and len(overlay.shown) == 2
     assert app.last_tags == tuple(FIVE)
 
 
@@ -120,7 +122,8 @@ def test_scan_with_nothing_worth_showing(pool: RecruitPool) -> None:
         ScanResult(detections(["Melee", "DPS", "Guard", "Vanguard", "Starter"]), True),
     )
     rows = app.scan()
-    assert len(rows) == 1 and rows[0].kind == "info"
+    assert [r.kind for r in rows] == ["info", "seen"]
+    assert rows[1].heading == "Saw: Melee  ·  DPS  ·  Guard  ·  Vanguard  ·  Starter"
 
 
 def test_toggle_and_shutdown_reach_the_overlay(pool: RecruitPool) -> None:
@@ -164,12 +167,13 @@ def test_auto_scan_redraws_when_tags_change(pool: RecruitPool) -> None:
     assert len(overlay.shown) == 2
 
 
-def test_auto_scan_hides_when_the_screen_goes_away(pool: RecruitPool) -> None:
+def test_auto_scan_keeps_the_last_answer_up_when_the_screen_goes_away(pool: RecruitPool) -> None:
     app, overlay = make_auto_app(pool, [GOOD, NO_SCREEN, NO_SCREEN])
-    app.auto_tick()
-    app.auto_tick()
-    app.auto_tick()
-    assert overlay.hidden == 1  # hidden once, not on every poll
+    assert app.auto_tick() == "shown"
+    assert app.auto_tick() == "hidden"  # the screen went away ...
+    assert app.auto_tick() == "none"
+    assert overlay.hidden == 0  # ... but the card stays, so it does not look like a quit
+    assert len(overlay.shown) == 1
 
 
 def test_auto_scan_stays_quiet_on_unsure_reads(pool: RecruitPool) -> None:
@@ -222,3 +226,171 @@ def test_unreadable_scan_is_saved_when_a_directory_is_given(tmp_path) -> None:  
     app.scan()
     assert len(list(tmp_path.glob("scan-*.png"))) == 1
     assert "'?'" in next(tmp_path.glob("scan-*.txt")).read_text()
+
+
+def _cursor_app(cursor, tmp_path):  # type: ignore[no-untyped-def]
+    import numpy as np
+
+    from arknights_recruit.pool import load_pool
+
+    shown: list[list[OverlayRow]] = []
+
+    class Src:
+        def grab(self):  # type: ignore[no-untyped-def]
+            return np.zeros((1440, 2560, 3), np.uint8)
+
+        def cursor_position(self):  # type: ignore[no-untyped-def]
+            return cursor
+
+    class Reader:
+        def read(self, frame):  # type: ignore[no-untyped-def]
+            return ScanResult((TagDetection("?", 0.0, (803, 719, 261, 87)),), screen_found=True)
+
+    class Overlay:
+        def show(self, rows) -> None:  # type: ignore[no-untyped-def]
+            shown.append(rows)
+
+        def hide(self) -> None: ...
+        def toggle(self) -> None: ...
+        def close(self) -> None: ...
+
+    return RecruitApp(load_pool(), Config(), Src(), Reader(), Overlay(), tmp_path), shown
+
+
+def test_cursor_over_a_tag_asks_the_user_to_move_the_mouse(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    app, shown = _cursor_app((850, 700), tmp_path)  # tip just above the first button
+    app.scan()
+    assert shown[-1][0].heading == "Mouse is covering a tag"
+    assert not list(tmp_path.glob("scan-*"))  # nothing useful to learn from, so nothing saved
+
+
+def test_unreadable_scan_without_cursor_keeps_the_generic_message(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    app, shown = _cursor_app((2000, 1300), tmp_path)
+    app.scan()
+    assert shown[-1][0].heading == "Could not read the tags reliably"
+    assert len(list(tmp_path.glob("scan-*.png"))) == 1
+
+
+def test_elemental_is_in_the_fixed_vocabulary() -> None:
+    from arknights_recruit.vision.tags import ALL_TAGS
+
+    assert "Elemental" in ALL_TAGS
+
+
+def test_seen_row_marks_doubtful_and_unreadable_tags() -> None:
+    from arknights_recruit.rows import seen_row
+
+    row = seen_row(
+        (
+            TagDetection("Medic", 0.9, (0, 0, 1, 1)),
+            TagDetection("Ranged", 0.3, (0, 0, 1, 1)),
+            TagDetection("?", 0.0, (0, 0, 1, 1)),
+        ),
+        0.6,
+    )
+    assert row.kind == "seen"
+    assert row.heading == "Saw: Medic  ·  Ranged?  ·  ?"
+
+
+def test_unreliable_scan_is_retried_and_readings_are_merged(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    import numpy as np
+
+    from arknights_recruit.pool import load_pool
+
+    box = (0, 0, 1, 1)
+    reads = [
+        ScanResult(
+            tuple(
+                TagDetection(t, c, box)
+                for t, c in [("Medic", 1.0), ("?", 0.0)] * 2 + [("AoE", 1.0)]
+            ),
+            True,
+        ),
+        ScanResult(
+            tuple(
+                TagDetection(t, c, box)
+                for t, c in [("Guard", 0.3), ("Healing", 1.0)] * 2 + [("AoE", 1.0)]
+            ),
+            True,
+        ),
+    ]
+    calls = {"n": 0}
+
+    class Src:
+        def grab(self):  # type: ignore[no-untyped-def]
+            return np.zeros((100, 200, 3), np.uint8)
+
+    class Reader:
+        def read(self, frame):  # type: ignore[no-untyped-def]
+            calls["n"] += 1
+            return reads[min(calls["n"] - 1, 1)]
+
+    class Overlay:
+        def show(self, rows) -> None:  # type: ignore[no-untyped-def]
+            pass
+
+        def hide(self) -> None: ...
+        def toggle(self) -> None: ...
+        def close(self) -> None: ...
+
+    app = RecruitApp(load_pool(), Config(), Src(), Reader(), Overlay(), tmp_path, retry_delay=0)
+    rows = app.scan()
+    assert calls["n"] == 2  # reliable after the merge, so no third look
+    assert app.last_tags == ("Medic", "Healing", "Medic", "Healing", "AoE")
+    assert not list(tmp_path.glob("scan-*"))
+    assert rows[-1].kind == "seen"
+
+
+def test_operators_are_grouped_by_rarity_highest_first() -> None:
+    from arknights_recruit.models import Operator
+    from arknights_recruit.solver import format_operators_by_rarity
+
+    def op(name: str, rarity: int) -> Operator:
+        return Operator(name.lower(), name, rarity, frozenset())
+
+    ops = [op("Lava", 4), op("Saria", 6), op("Ptilopsis", 5), op("Hoshiguma", 6), op("Orchid", 4)]
+    assert format_operators_by_rarity(ops) == "6★ Hoshiguma, Saria\n5★ Ptilopsis\n4★ Lava, Orchid"
+    # The limit keeps the highest rarities and notes what was left out.
+    assert format_operators_by_rarity(ops, 3) == "6★ Hoshiguma, Saria\n5★ Ptilopsis +2 more"
+
+
+def test_rows_show_every_operator_by_default(pool: RecruitPool) -> None:
+    for row in build_rows(highlights(pool, ["Top Operator", "Healing"]), max_rows=8):
+        assert "more" not in row.detail
+
+
+def test_guaranteed_five_and_six_star_rows_get_highlight_styling() -> None:
+    from arknights_recruit.overlay.tk_overlay import BADGES, HIGHLIGHT_BACKGROUND
+
+    assert set(HIGHLIGHT_BACKGROUND) == set(BADGES) == {"star-5", "star-6"}
+
+
+def test_scanning_acknowledgement_is_drawn_before_the_screen_is_captured() -> None:
+    """The first visible feedback must not wait for capture, reading or solving."""
+    events: list[str] = []
+
+    class Source:
+        def grab(self):  # type: ignore[no-untyped-def]
+            events.append("grab")
+            return None
+
+    class Overlay:
+        def show(self, rows) -> None:  # type: ignore[no-untyped-def]
+            events.append("show:" + rows[0].heading)
+
+        def hide(self) -> None: ...
+        def toggle(self) -> None: ...
+        def close(self) -> None: ...
+
+    from arknights_recruit.pool import load_pool
+
+    RecruitApp(load_pool(), Config(), Source(), FakeReader(ScanResult((), False)), Overlay()).scan()
+    assert events[:2] == ["show:Scanning…", "grab"]
+
+
+def test_one_star_only_rows_say_so(pool: RecruitPool) -> None:
+    rows = build_rows(highlights(pool, ["Elemental", "Healing"]), max_rows=5)
+    row = next(r for r in rows if r.heading.startswith("Elemental"))
+    assert (
+        row.kind == "robot" and "1★ only" in row.heading and "3:10:00" in row.heading
+    )  # longest 1★ time here

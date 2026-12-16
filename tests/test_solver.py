@@ -99,3 +99,61 @@ def test_real_pool_known_combinations() -> None:
     assert {"Hoshiguma", "Saria"} <= names(result)
     assert result.min_rarity == 6
     assert solver.evaluate(pool, ["Senior Operator"], 540).min_rarity == 5
+
+
+def test_one_star_only_combination_is_shown_without_the_robot_tag(pool: RecruitPool) -> None:
+    """Elemental is carried only by a 1★ robot, so it is a 1★-only combination on its own."""
+    found = solver.highlights(pool, ["Elemental", "Healing", "Defender"])
+    elemental = next(h for h in found if h.result.tags == ("Elemental",))
+    assert elemental.reason == "one-star-only"
+    assert names(elemental.result) == {"'Justice Knight'"}
+    assert elemental.result.minutes == solver.longest_minutes_with_rarity(pool, 1)
+
+
+def test_one_star_only_respects_the_setting_and_mixed_results(pool: RecruitPool) -> None:
+    hidden = solver.highlights(pool, ["Elemental"], include_robot_one_star=False)
+    assert all(h.reason != "one-star-only" for h in hidden)
+    # Melee can give 2★ to 4★ operators too at this duration, so it is not a 1★-only combination.
+    assert all(h.reason != "one-star-only" for h in solver.highlights(pool, ["Melee"]))
+
+
+def test_robot_and_elemental_together_are_listed_once_each(pool: RecruitPool) -> None:
+    found = solver.highlights(pool, ["Elemental", "Robot"])
+    combos = [h.result.tags for h in found if h.reason in {"robot-1-star", "one-star-only"}]
+    assert ("Elemental",) in combos and ("Robot",) in combos
+    assert ("Elemental", "Robot") not in combos  # same operators as Elemental alone
+
+
+def test_real_pool_elemental_only_gives_a_one_star_robot() -> None:
+    """The game data says only PhonoR-0 (a 1★ robot) carries Elemental; recheck after a refresh."""
+    pool = load_pool()
+    elemental = [op for op in pool.operators if "Elemental" in op.tags]
+    assert [(op.name, op.rarity) for op in elemental] == [("PhonoR-0", 1)]
+    found = solver.highlights(pool, ["Elemental", "Healing", "Defender", "Starter", "AoE"])
+    assert any(h.reason == "one-star-only" and h.result.tags == ("Elemental",) for h in found)
+    # Every 1★ operator is a robot, which is why "1★ only" and "Robot" nearly coincide.
+    assert all("Robot" in op.tags for op in pool.operators if op.rarity == 1)
+
+
+def test_real_pool_non_robot_one_star_only_combinations_are_the_known_few() -> None:
+    """Besides Elemental, only a handful of two-tag combinations give nothing but one 1★ robot."""
+    from itertools import combinations
+
+    pool = load_pool()
+    minutes = solver.longest_minutes_with_rarity(pool, 1)
+    only = {
+        sub
+        for k in (1, 2)
+        for sub in combinations(sorted(pool.tags), k)
+        if "Robot" not in sub
+        and (r := solver.evaluate(pool, sub, minutes)).operators
+        and all(op.rarity == 1 for op in r.operators)
+    }
+    minimal = {s for s in only if not any(set(t) < set(s) for t in only)}
+    assert minimal == {
+        ("Elemental",),
+        ("Crowd-Control", "Melee"),
+        ("Crowd-Control", "Vanguard"),
+        ("Nuker", "Specialist"),
+        ("Sniper", "Support"),
+    }

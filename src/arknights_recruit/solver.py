@@ -96,7 +96,13 @@ def highlights(
     include_robot_one_star: bool = True,
     robot_tag: str = "Robot",
 ) -> list[Highlight]:
-    """Combinations worth showing: a guaranteed `min_guaranteed_stars`+ result, or a robot 1★."""
+    """Combinations worth showing: a guaranteed `min_guaranteed_stars`+ result, or 1★ only.
+
+    1★ operators can only be recruited at short durations, so a 1★ combination is shown at the
+    longest duration that still allows them. Besides Robot combinations this includes any other
+    combination whose every possible operator is 1★ (today that is Elemental, which only
+    PhonoR-0 carries), even when the Robot tag itself is not on screen.
+    """
     minutes = pool.max_minutes if minutes is None else minutes
     out: list[Highlight] = []
     seen: set[tuple[str, ...]] = set()
@@ -121,6 +127,17 @@ def highlights(
                     continue
                 out.append(Highlight(result, "robot-1-star", (1, 0, len(result.tags))))
 
+    if include_robot_one_star and robot_minutes is not None:
+        shown = {h.result.tags for h in out}
+        for result in all_combos(pool, available, robot_minutes):
+            if (
+                robot_tag not in result.tags
+                and result.tags not in shown
+                and result.operators
+                and all(op.rarity == 1 for op in result.operators)
+            ):
+                out.append(Highlight(result, "one-star-only", (1, 0, len(result.tags))))
+
     out.sort(key=lambda h: (h.sort_key, h.result.tags))
     return out
 
@@ -131,3 +148,19 @@ def format_operators(operators: Iterable[Operator], limit: int | None = None) ->
     if limit is not None and len(names) > limit:
         return ", ".join(names[:limit]) + f" +{len(names) - limit} more"
     return ", ".join(names)
+
+
+def format_operators_by_rarity(operators: Iterable[Operator], limit: int | None = None) -> str:
+    """One line per rarity, highest first: '6★ Hoshiguma, Saria' newline '5★ Ptilopsis'.
+
+    `limit` caps the total names shown (highest rarities are kept) and adds '+N more'.
+    """
+    ordered = sorted(operators, key=lambda o: (-o.rarity, o.name))
+    shown = ordered if limit is None else ordered[:limit]
+    lines: list[str] = []
+    for rarity in sorted({op.rarity for op in shown}, reverse=True):
+        names = ", ".join(op.name for op in shown if op.rarity == rarity)
+        lines.append(f"{rarity}★ {names}")
+    if limit is not None and len(ordered) > limit:
+        lines[-1] += f" +{len(ordered) - limit} more"
+    return "\n".join(lines)

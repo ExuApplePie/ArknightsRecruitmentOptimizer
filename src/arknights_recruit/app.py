@@ -9,18 +9,27 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from .config import Config
-from .models import OverlayRow, RecruitPool, ScanResult
-from .rows import build_rows, nothing_to_show_row
+from .geometry import cursor_covers
+from .models import OverlayRow, RecruitPool, ScanResult, TagDetection
+from .rows import build_rows, nothing_to_show_row, seen_row
 from .solver import highlights
+from .watch import OFFSCREEN_TICK, ChangeWatcher, signature
 
 log = logging.getLogger(__name__)
 
 EXPECTED_TAGS = 5
+RETRIES = 2  # extra looks at a fresh frame when a scan is unreliable (the dust drifts)
+RETRY_DELAY = 0.25  # seconds between looks
 
 
 class FrameSource(Protocol):
     def grab(self) -> Any | None:
         """A BGR image (numpy array) of the game window, or None if it is not available."""
+
+    # Optional, used by watch mode when present:
+    #   grab_strip() -> a small BGR image of just the strip holding the tag buttons (about a
+    #   third of the cost of grab()), or None if the game window is not there.
+    #   cursor_position() -> the mouse position in the last grabbed frame, or None.
 
 
 class TagReader(Protocol):
@@ -46,6 +55,8 @@ class RecruitApp:
         reader: TagReader,
         overlay: OverlayView,
         failures_dir: Path | None = None,
+        retries: int = RETRIES,
+        retry_delay: float = RETRY_DELAY,
     ) -> None:
         self.pool = pool
         self.config = config
@@ -53,47 +64,198 @@ class RecruitApp:
         self.reader = reader
         self.overlay = overlay
         self.failures_dir = failures_dir
+        self.retries = retries
+        self.retry_delay = retry_delay
         self._lock = threading.Lock()
         self.last_tags: tuple[str, ...] = ()
         self._auto_shown_for: tuple[str, ...] | None = None
+        self._watch_stop: threading.Event | None = None
+        self._blocked_notice = False  # the 'move the mouse' card is up (watch mode)
+        self._watch_guard = threading.Lock()
+        self._watch_thread: threading.Thread | None = None
 
     # -- manual scan (hotkey) -------------------------------------------------------------
     def scan(self) -> list[OverlayRow]:
+        started = time.perf_counter()
+        # Instant acknowledgement: the user should see the key press did something right away.
+        self.overlay.show([OverlayRow("Scanning…", "Reading the recruitment tags", "info")])
         with self._lock:
             frame = self.source.grab()
+            grabbed = time.perf_counter()
             if frame is None:
                 log.warning("Game window not found (pattern %r)", self.config.window.title_regex)
                 rows = [OverlayRow("Game window not found", "Is Arknights open?", "warning")]
             else:
-                result = self.reader.read(frame)
-                rows = self._rows_for(result)
-                if result.screen_found and not self._is_reliable(result):
-                    self._save_failure(frame, result)
+                frame, result = self._read_with_retries(frame)
+                if self._cursor_in_the_way(frame, result):
+                    log.warning("The mouse cursor is covering a tag; asking the user to move it")
+                    rows = [
+                        OverlayRow(
+                            "Mouse is covering a tag", "Move the mouse, then rescan", "warning"
+                        ),
+                        self._seen(result),
+                    ]
+                else:
+                    rows = self._rows_for(result)
+                    if result.screen_found and not self._is_reliable(result):
+                        self._save_failure(frame, result)
+        done = time.perf_counter()
         self.overlay.show(rows)
+        log.info(
+            "Scan took %.0f ms (capture %.0f, read and solve %.0f)",
+            (done - started) * 1000,
+            (grabbed - started) * 1000 if frame is not None else 0,
+            (done - grabbed) * 1000 if frame is not None else 0,
+        )
         return rows
 
-    # -- automatic scan (opt-in) ----------------------------------------------------------
-    def auto_tick(self) -> None:
-        """One poll of auto-scan: show on a new readable recruitment screen, hide when it ends."""
+    # -- watch mode -----------------------------------------------------------------------
+    @property
+    def watching(self) -> bool:
+        return self._watch_stop is not None and not self._watch_stop.is_set()
+
+    def toggle_watching(self) -> bool:
+        """Start watching if it is off, stop if it is on. Returns whether it is now on."""
+        if self.watching:
+            self.stop_watching()
+            return False
+        self.start_watching()
+        return True
+
+    def start_watching(self) -> None:
+        """Read the recruitment screen by itself whenever it appears or its tags change."""
+        with self._watch_guard:
+            if self.watching:
+                return
+            self._watch_stop = stop = threading.Event()
+            self._auto_shown_for = None  # show the current screen again, even with the same tags
+            self._watch_thread = threading.Thread(
+                target=self._watch_loop, args=(stop,), name="watch", daemon=True
+            )
+            self._watch_thread.start()
+        keys = self.config.hotkeys
+        self.overlay.show(
+            [
+                OverlayRow(
+                    "Watching for the recruitment screen",
+                    f"Open a recruitment slot and the tags are read by themselves. "
+                    f"Press {keys.toggle_watch} to stop.",
+                    "info",
+                )
+            ]
+        )
+
+    def stop_watching_quietly(self) -> None:
+        with self._watch_guard:
+            if self._watch_stop is not None:
+                self._watch_stop.set()
+                self._watch_stop = None
+            thread = self._watch_thread
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(timeout=1.0)  # it wakes at once (the wait is an Event), so this is short
+
+    def stop_watching(self) -> None:
+        self.stop_watching_quietly()
+        keys = self.config.hotkeys
+        self.overlay.show(
+            [
+                OverlayRow(
+                    "Stopped watching",
+                    f"Press {keys.scan} to scan once, or {keys.toggle_watch} to watch again.",
+                    "info",
+                )
+            ]
+        )
+
+    def _watch_loop(self, stop: threading.Event) -> None:
+        watcher = ChangeWatcher(self.config.detection.auto_scan_interval_seconds)
+        log.info("Watching for the recruitment screen")
+        while not stop.is_set():
+            try:
+                delay = self.watch_step(watcher, time.monotonic())
+            except Exception:
+                log.exception("Watch check failed")
+                delay = 1.0
+            stop.wait(delay)  # sleeps; no busy loop
+        log.info("Stopped watching")
+
+    def watch_step(self, watcher: ChangeWatcher, now: float) -> float:
+        """One check: look at the cheap strip, read the screen only if it changed. Returns the
+        number of seconds to sleep before the next check."""
+        grab_strip = getattr(self.source, "grab_strip", None)
+        if not callable(grab_strip):  # a source without the cheap strip: poll the whole screen
+            self.auto_tick()
+            return self.config.detection.auto_scan_interval_seconds
+        strip = grab_strip()
+        if strip is None:  # the game window is gone
+            self._auto_shown_for = None
+            watcher.reset()
+            return OFFSCREEN_TICK
+        step = watcher.observe(signature(strip), now)
+        if step.read:
+            watcher.read_finished(self.auto_tick())
+        return step.delay
+
+    def auto_tick(self) -> str:
+        """Read the whole screen once and update the overlay if something new is showing.
+
+        Returns how it went: "shown" (new tags drawn), "same" (nothing new), "unsure", "hidden"
+        (the recruitment screen is gone), "none" (no window or no recruitment screen) or "busy"
+        (a manual scan holds the lock).
+        """
         if not self._lock.acquire(blocking=False):
-            return  # a manual scan is in progress
+            return "busy"
         try:
             frame = self.source.grab()
             if frame is None:
-                return
+                return "none"
             result = self.reader.read(frame)
             if not result.screen_found:
-                if self._auto_shown_for is not None:
-                    self._auto_shown_for = None
-                    self.overlay.hide()
-                return
-            if not self._is_reliable(result) or result.tags == self._auto_shown_for:
-                return  # unsure reads stay quiet in auto mode; repeats are not redrawn
-            rows = self._rows_for(result)
-            self._auto_shown_for = result.tags
+                # Leave the last answer up: it vanishing looked like the program had quit.
+                # Forgetting the tags means the next recruitment screen is shown even if it is
+                # the same set again.
+                had_card = self._auto_shown_for is not None or self._blocked_notice
+                self._auto_shown_for, self._blocked_notice = None, False
+                return "hidden" if had_card else "none"
+            if not self._is_reliable(result):
+                if not self._cursor_in_the_way(frame, result):
+                    return "unsure"  # quiet: the next look usually reads it
+                if self._auto_shown_for is not None and not self._blocked_notice:
+                    # The answer for this screen is already up and the mouse has merely moved
+                    # over a tag. Keep the answer; only a screen with no answer yet needs the
+                    # "move the mouse" card.
+                    return "same"
+                # The mouse covers a tag. Say so once and keep looking by itself (the watcher
+                # re-reads whenever the mouse moves); no key press is needed.
+                if self._blocked_notice:
+                    return "blocked"
+                self._blocked_notice = True
+                rows = [
+                    OverlayRow("Mouse is covering a tag", "Move the mouse off the tags", "warning"),
+                    self._seen(result),
+                ]
+                outcome = "blocked"
+            elif result.tags == self._auto_shown_for and not self._blocked_notice:
+                return "same"  # repeats are not redrawn
+            else:
+                self._blocked_notice = False
+                rows = self._rows_for(result)
+                self._auto_shown_for = result.tags
+                outcome = "shown"
         finally:
             self._lock.release()
         self.overlay.show(rows)
+        return outcome
+
+    def _cursor_in_the_way(self, frame: Any, result: ScanResult) -> bool:
+        """An unreliable read of a found recruitment screen with the cursor over a tag button."""
+        if not result.screen_found or self._is_reliable(result):
+            return False
+        position = getattr(self.source, "cursor_position", None)
+        cursor = position() if callable(position) else None
+        if cursor is None:
+            return False
+        return cursor_covers(cursor, [d.box for d in result.detections], int(frame.shape[0]))
 
     # -- shared ---------------------------------------------------------------------------
     def _is_reliable(self, result: ScanResult) -> bool:
@@ -102,7 +264,37 @@ class RecruitApp:
             and result.min_confidence >= self.config.detection.min_confidence
         )
 
+    def _read_with_retries(self, frame: Any) -> tuple[Any, ScanResult]:
+        """Read `frame`; while the read is unreliable, look again at fresh frames and keep the
+        best reading of each button. Drifting dust rarely ruins the same button twice."""
+        result = self.reader.read(frame)
+        for attempt in range(self.retries):
+            if (
+                not result.screen_found
+                or self._is_reliable(result)
+                or self._cursor_in_the_way(frame, result)
+            ):
+                break
+            time.sleep(self.retry_delay)
+            fresh = self.source.grab()
+            if fresh is None:
+                break
+            log.info("Unsure read; looking again (%d/%d)", attempt + 1, self.retries)
+            frame = fresh
+            result = _best_of(result, self.reader.read(frame))
+        return frame, result
+
+    def _seen(self, result: ScanResult) -> OverlayRow:
+        return seen_row(result.detections, self.config.detection.min_confidence)
+
     def _rows_for(self, result: ScanResult) -> list[OverlayRow]:
+        """The overlay rows for a scan: the outcome, then a small list of the tags seen."""
+        rows = self._outcome_rows(result)
+        if result.screen_found and result.detections:
+            rows.append(self._seen(result))
+        return rows
+
+    def _outcome_rows(self, result: ScanResult) -> list[OverlayRow]:
         if not result.screen_found:
             log.info("Frame does not look like the recruitment screen")
             return [
@@ -130,7 +322,7 @@ class RecruitApp:
             include_robot_one_star=self.config.solver.robot_one_star,
         )
         if not found:
-            return [nothing_to_show_row()]
+            return [nothing_to_show_row(self.config.solver.robot_one_star)]
         return build_rows(found, self.config.overlay.max_rows)
 
     def _save_failure(self, frame: Any, result: ScanResult) -> None:
@@ -159,4 +351,16 @@ class RecruitApp:
         self.overlay.toggle()
 
     def shutdown(self) -> None:
+        self.stop_watching_quietly()
         self.overlay.close()
+
+
+def _best_of(old: ScanResult, new: ScanResult) -> ScanResult:
+    """Per button, the more confident of two readings of the same screen."""
+    if not new.screen_found or len(old.detections) != len(new.detections):
+        return new
+    merged: list[TagDetection] = [
+        n if n.confidence > o.confidence else o
+        for o, n in zip(old.detections, new.detections, strict=True)
+    ]
+    return ScanResult(tuple(merged), screen_found=True)
