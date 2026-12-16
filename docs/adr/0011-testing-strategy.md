@@ -18,7 +18,7 @@ combination yields) are exactly where silent mistakes cost the user a recruitmen
   refresh fails CI, while facts that may legitimately change (for example which operators are
   robots) are not.
 * **Screenshot corpus for detection**: real screenshots with expected tags live under
-  `tests/screens/`, and a test reports accuracy per tag. Failed live scans can be saved
+  `tests/fixtures/`, and a test reports accuracy per tag. Failed live scans can be saved
   (`save_failures`) to grow it.
 * **Not covered on Linux CI**: the Tk window and Win32 calls; the Windows smoke test in CI and
   manual checks cover them.

@@ -5,11 +5,15 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..app import TagReader
     from ..config import Config
     from ..models import RecruitPool
+    from .reader import ScreenTagReader
 
 
-def build_reader(pool: RecruitPool, cfg: Config) -> TagReader:
-    """Create the tag reader for the live app. Filled in with the detection work."""
-    raise NotImplementedError("Tag detection has not been implemented yet.")
+def build_reader(pool: RecruitPool, cfg: Config) -> ScreenTagReader:
+    """Create the tag reader: bundled templates first, Tesseract (if present) for unknown tags."""
+    from .classify import OcrReader, TemplateBank
+    from .reader import ScreenTagReader
+
+    del cfg  # reserved for future detection options
+    return ScreenTagReader(TemplateBank.load(), OcrReader(pool.tags))
