@@ -50,7 +50,7 @@ def scan_image(image_path: Path, pool: RecruitPool, cfg: Config, *, show_all: bo
     return 0
 
 
-def run_live(pool: RecruitPool, cfg: Config) -> int:
+def run_live(pool: RecruitPool, cfg: Config, *, recordable: bool = False) -> int:
     """Start the overlay and wait for the hotkeys (Windows only)."""
     if sys.platform != "win32":
         raise ValueError(
@@ -71,7 +71,7 @@ def run_live(pool: RecruitPool, cfg: Config) -> int:
     except OSError:
         log.warning("Could not create the settings file", exc_info=True)
     capture = WindowCapture(cfg.window.title_regex)
-    overlay = TkOverlay(cfg.overlay, cfg.hotkeys, capture.window_rect)
+    overlay = TkOverlay(cfg.overlay, cfg.hotkeys, capture.window_rect, recordable=recordable)
     failures = config_dir() / "failures" if cfg.detection.save_failures else None
     app = RecruitApp(pool, cfg, capture, build_reader(pool, cfg), overlay, failures)
 

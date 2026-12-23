@@ -89,8 +89,11 @@ class TkOverlay:
         cfg: OverlayConfig,
         hotkeys: HotkeyConfig,
         locate_game: Callable[[], Rect | None],
+        *,
+        recordable: bool = False,
     ) -> None:
         self._cfg = cfg
+        self._recordable = recordable
         self._hint = (
             f"{_pretty(hotkeys.toggle_watch)} watch on/off   {_pretty(hotkeys.scan)} scan once   "
             f"{_pretty(hotkeys.toggle_overlay)} hide   {_pretty(hotkeys.quit)} quit"
@@ -174,7 +177,8 @@ class TkOverlay:
         self._visible = True
         if not self._styled:
             self._root.update()
-            winapi.make_overlay_window(winapi.root_hwnd(self._root.winfo_id()))
+            hwnd = winapi.root_hwnd(self._root.winfo_id())
+            winapi.make_overlay_window(hwnd, recordable=self._recordable)
             self._styled = True
         self._root.lift()
 

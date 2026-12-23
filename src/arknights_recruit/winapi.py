@@ -116,13 +116,16 @@ def root_hwnd(child_hwnd: int) -> int:
     return int(user32.GetAncestor(child_hwnd, GA_ROOT) or child_hwnd)
 
 
-def make_overlay_window(hwnd: int) -> None:
-    """Click-through, never takes focus, hidden from the taskbar, invisible to screen capture."""
+def make_overlay_window(hwnd: int, *, recordable: bool = False) -> None:
+    """Click-through, never takes focus, hidden from the taskbar.
+
+    Also invisible to screen capture, unless `recordable`.
+    """
     style = user32.GetWindowLongPtrW(hwnd, GWL_EXSTYLE)
     style |= WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE
     user32.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style)
     # Keeps our own overlay out of the frames we capture, so it cannot confuse tag reading.
-    if not user32.SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE):
+    if not recordable and not user32.SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE):
         log.warning("Could not hide the overlay from screen capture (needs Windows 10 2004+)")
     user32.SetWindowPos(
         hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_FRAMECHANGED

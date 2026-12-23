@@ -56,6 +56,7 @@ are described in [How it works](docs/HOW_IT_WORKS.md#what-the-overlay-shows).
 
 ```powershell
 ark-recruit                          # live overlay (default)
+ark-recruit run --recordable         # overlay shows up in screen recordings; keep it off the tags
 ark-recruit scan screenshot.png      # read a screenshot and print combinations
 ark-recruit solve Healing Defender   # no screenshot needed; --minutes, --all
 ark-recruit doctor                   # check settings, hotkeys and that fast OCR is active

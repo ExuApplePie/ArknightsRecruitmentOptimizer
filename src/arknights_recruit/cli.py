@@ -44,7 +44,12 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--config", type=Path, help="path to a config.toml")
     sub = parser.add_subparsers(dest="command")
 
-    sub.add_parser("run", help="start the overlay and wait for the hotkey (default)")
+    run = sub.add_parser("run", help="start the overlay and wait for the hotkey (default)")
+    run.add_argument(
+        "--recordable",
+        action="store_true",
+        help="let screen recorders and screenshots see the overlay (keep it off the tags)",
+    )
 
     scan = sub.add_parser("scan", help="read tags from a screenshot file instead of the live game")
     scan.add_argument("image", type=Path)
@@ -231,7 +236,8 @@ def _cmd_run_or_scan(args: argparse.Namespace) -> int:
     pool = load_pool()
     if args.command == "scan":
         return runtime.scan_image(args.image, pool, cfg, show_all=args.all)
-    return runtime.run_live(pool, cfg)
+    # A bare `ark-recruit` has no run subparser, so the attribute may be missing.
+    return runtime.run_live(pool, cfg, recordable=getattr(args, "recordable", False))
 
 
 def _use_utf8_output() -> None:
