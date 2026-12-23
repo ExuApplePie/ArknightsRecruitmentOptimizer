@@ -6,9 +6,11 @@ this file only draws it.
 
 from __future__ import annotations
 
+import _tkinter
 import gc
 import logging
 import queue
+import time
 import tkinter as tk
 from collections.abc import Callable
 
@@ -35,7 +37,8 @@ KIND_COLOURS = {
 HIGHLIGHT_BACKGROUND = {"star-6": "#3b2411", "star-5": "#38310f"}
 BADGES = {"star-6": "GUARANTEED 6★", "star-5": "GUARANTEED 5★"}
 FONT = "Segoe UI"
-PUMP_MS = 8  # how often queued overlay updates are drawn; this bounds the show latency
+PUMP_SECONDS = 0.008  # how often queued overlay updates are drawn; this bounds the show latency
+MAX_EVENTS = 200
 
 
 def build_row_widgets(parent: tk.Misc, rows: list[OverlayRow], size: int) -> None:
@@ -109,7 +112,8 @@ class TkOverlay:
         self._styled = False
         self._visible = False
         self._has_content = False
-        self._hide_job: str | None = None
+        self._hide_at: float | None = None
+        self._closing = False
 
     # -- thread-safe API ------------------------------------------------------------------
     def show(self, rows: list[OverlayRow]) -> None:
@@ -122,12 +126,17 @@ class TkOverlay:
         self._jobs.put(self._toggle)
 
     def close(self) -> None:
-        self._jobs.put(self._root.quit)
+        self._jobs.put(self._quit)
 
     def run(self) -> None:
-        """Run the Tk loop on the calling thread until `close` is called."""
-        self._root.after(PUMP_MS, self._pump)
-        self._root.mainloop()
+        """Run the Tk loop on the calling thread until `close` is called.
+
+        This is our own loop rather than `mainloop` with `after` timers: those timers stopped
+        firing once a screen recording started, which froze the overlay on an old reading.
+        """
+        while not self._closing:
+            self._tick()
+            time.sleep(PUMP_SECONDS)
         self._root.destroy()
         # Tcl insists that its interpreter is deleted by the thread that made it. Other threads
         # (hotkeys, the watch loop) still hold this object, so drop the Tk references here, on
@@ -140,15 +149,22 @@ class TkOverlay:
         gc.collect()
 
     # -- Tk thread only -------------------------------------------------------------------
-    def _pump(self) -> None:
+    def _tick(self) -> None:
         try:
-            while True:
+            while not self._jobs.empty():
                 self._jobs.get_nowait()()
-        except queue.Empty:
-            pass
+            if self._hide_at is not None and time.monotonic() >= self._hide_at:
+                self._hide_at = None
+                self._hide()
+            # Bounded, so a flood of window events cannot keep us from the next job.
+            for _ in range(MAX_EVENTS):
+                if not self._root.tk.dooneevent(_tkinter.DONT_WAIT):
+                    break
         except Exception:
             log.exception("Overlay update failed")
-        self._root.after(PUMP_MS, self._pump)
+
+    def _quit(self) -> None:
+        self._closing = True
 
     def _clear(self) -> None:
         for child in self._root.winfo_children():
@@ -183,11 +199,8 @@ class TkOverlay:
         self._root.lift()
 
     def _schedule_auto_hide(self) -> None:
-        if self._hide_job is not None:
-            self._root.after_cancel(self._hide_job)
-            self._hide_job = None
-        if self._cfg.auto_hide_seconds > 0:
-            self._hide_job = self._root.after(int(self._cfg.auto_hide_seconds * 1000), self._hide)
+        seconds = self._cfg.auto_hide_seconds
+        self._hide_at = time.monotonic() + seconds if seconds > 0 else None
 
     def _hide(self) -> None:
         self._root.withdraw()
