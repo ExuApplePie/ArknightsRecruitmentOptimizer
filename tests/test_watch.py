@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 from typing import Any
 
 import cv2
 import numpy as np
+import pytest
 
 from arknights_recruit.app import RecruitApp
 from arknights_recruit.config import Config
@@ -18,6 +20,7 @@ from arknights_recruit.watch import (
     MAX_ATTEMPTS,
     MAX_SETTLE,
     MIN_READ_GAP,
+    OFFSCREEN_TICK,
     ChangeWatcher,
     changed_fraction,
     signature,
@@ -159,8 +162,6 @@ def test_while_a_screen_is_up_movement_waits_for_stillness() -> None:
 
 
 def test_checking_while_idle_is_frequent_enough_for_a_fast_answer() -> None:
-    from arknights_recruit.watch import OFFSCREEN_TICK
-
     assert OFFSCREEN_TICK <= 0.15
 
 
@@ -246,7 +247,7 @@ def test_moving_the_mouse_away_gets_the_answer_without_any_key() -> None:
     watcher = ChangeWatcher(0.25)
     app.watch_step(watcher, 0.0)
     src.cursor = None  # the player moves the mouse; the game redraws, so the strip changes
-    src.strip_value = 140
+    src.strip_value = 200
     reader.result = good(["Top Operator", "Robot", "Healing", "Defender", "Starter"])
     t = 0.5
     for _ in range(20):
@@ -308,12 +309,13 @@ def test_hovering_over_a_tag_keeps_the_answer_that_is_already_up() -> None:
     answer = overlay.shown[-1]
     # The mouse moves over a tag; the game draws its cursor there, so the strip changes and
     # the next read cannot see that tag.
-    src.cursor, src.strip_value = (850, 700), 130
+    src.cursor, src.strip_value = (850, 700), 200  # far enough to count as a change
     reader.result = ScanResult((TagDetection("?", 0.0, (803, 719, 261, 87)),), screen_found=True)
     t = 0.5
     for _ in range(20):
         app.watch_step(watcher, t)
         t += 0.1
+    assert src.grabs >= 2  # the screen really was read again, so the answer was at risk
     assert len(overlay.shown) == 1 and overlay.shown[-1] is answer  # nothing replaced it
     assert overlay.hidden == 0
 
@@ -330,3 +332,86 @@ def test_the_one_star_setting_controls_one_star_rows_in_the_app() -> None:
         text = " ".join(r.heading for r in overlay.shown[-1])
         assert ("1★ only" in text) is enabled
     assert Config().solver.robot_one_star is True  # on by default
+
+
+def test_the_game_window_closing_and_reopening_shows_the_tags_again() -> None:
+    app, src, reader, overlay = make()
+    reader.result = good(["Top Operator", "Robot", "Healing", "Defender", "Starter"])
+    watcher = ChangeWatcher(0.25)
+    app.watch_step(watcher, 0.0)
+    assert len(overlay.shown) == 1
+    src.grab_strip = lambda: None  # type: ignore[method-assign]
+    assert app.watch_step(watcher, 1.0) == OFFSCREEN_TICK
+    assert src.grabs == 1  # no window: nothing to read
+    del src.grab_strip  # the window is back, showing exactly the same tags
+    app.watch_step(watcher, 2.0)
+    assert len(overlay.shown) == 2
+
+
+def test_the_window_vanishing_between_the_strip_and_the_full_grab_is_harmless() -> None:
+    app, src, _reader, overlay = make()
+    src.grab = lambda: None  # type: ignore[method-assign]
+    app.watch_step(ChangeWatcher(0.25), 0.0)
+    assert overlay.shown == []
+
+
+def test_a_source_without_the_cheap_strip_is_polled_instead() -> None:
+    app, src, reader, overlay = make()
+    src.grab_strip = None  # type: ignore[assignment, method-assign]
+    reader.result = good(["Top Operator", "Robot", "Healing", "Defender", "Starter"])
+    delay = app.watch_step(ChangeWatcher(0.25), 0.0)
+    assert delay == app.config.detection.auto_scan_interval_seconds
+    assert len(overlay.shown) == 1
+
+
+def test_the_watch_loop_survives_an_error_in_one_check(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """One failed capture must not end watch mode without a word."""
+    app, *_ = make()
+
+    class Stop:
+        """Stands in for the stop event: records the waits and ends the loop after two."""
+
+        def __init__(self) -> None:
+            self.waits: list[float] = []
+
+        def is_set(self) -> bool:
+            return len(self.waits) >= 2
+
+        def wait(self, delay: float) -> None:
+            self.waits.append(delay)
+
+    outcomes: list[Any] = [RuntimeError("capture broke"), 0.25]
+
+    def step(watcher: ChangeWatcher, now: float) -> float:
+        outcome = outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return float(outcome)
+
+    monkeypatch.setattr(app, "watch_step", step)
+    stop = Stop()
+    app._watch_loop(stop)  # type: ignore[arg-type]
+    assert stop.waits == [1.0, 0.25]  # backs off after the error, then carries on as normal
+    assert "Watch check failed" in caplog.text
+
+
+def test_the_watch_thread_reads_the_screen_by_itself() -> None:
+    app, _src, reader, overlay = make()
+    reader.result = good(["Top Operator", "Robot", "Healing", "Defender", "Starter"])
+    answered = threading.Event()
+    show = overlay.show
+
+    def record(rows: list[OverlayRow]) -> None:
+        show(rows)
+        if "Top Operator" in rows[0].heading:
+            answered.set()
+
+    overlay.show = record  # type: ignore[method-assign]
+    app.start_watching()
+    try:
+        assert answered.wait(5)
+    finally:
+        app.stop_watching()
+    assert app._watch_thread is not None and not app._watch_thread.is_alive()

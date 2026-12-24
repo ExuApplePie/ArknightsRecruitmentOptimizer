@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import dataclasses
+import io
 import json
+import urllib.request
 from pathlib import Path
 
 import pytest
@@ -149,3 +151,67 @@ def test_json_constants_and_non_objects_rejected(monkeypatch: pytest.MonkeyPatch
     serve(b'{"a": "' + b"x" * 50 + b'"}')
     with pytest.raises(bp.PoolBuildError):
         bp.fetch_json(url)
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        "https://evil.example/x.json",
+        "http://raw.githubusercontent.com/a/b/c.json",  # downgraded to plain HTTP
+        "https://raw.githubusercontent.com.evil.example/x.json",
+        "file:///etc/passwd",
+    ],
+)
+def test_redirects_away_from_the_allowed_host_are_refused(target: str) -> None:
+    request = urllib.request.Request("https://raw.githubusercontent.com/a/b/c.json")
+    with pytest.raises(bp.PoolBuildError, match="redirect"):
+        bp._NoForeignRedirect().redirect_request(request, None, 302, "Found", {}, target)
+
+
+def test_redirect_within_the_allowed_host_is_followed() -> None:
+    request = urllib.request.Request("https://raw.githubusercontent.com/a/b/c.json")
+    target = "https://raw.githubusercontent.com/a/b/d.json"
+    followed = bp._NoForeignRedirect().redirect_request(request, None, 302, "Found", {}, target)
+    assert followed is not None and followed.full_url == target
+
+
+def test_downloads_use_the_redirect_guard(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The guard only protects anything if the downloader is really built with it."""
+    handlers: list[object] = []
+
+    class Opener:
+        def open(self, request, timeout=0):  # type: ignore[no-untyped-def]
+            return io.BytesIO(b'{"ok": 1}')
+
+    def build_opener(*given: object) -> Opener:
+        handlers.extend(given)
+        return Opener()
+
+    monkeypatch.setattr(bp.urllib.request, "build_opener", build_opener)
+    assert bp.fetch_json("https://raw.githubusercontent.com/a/b/c.json") == {"ok": 1}
+    assert handlers == [bp._NoForeignRedirect]
+
+
+def test_implausible_numbers_are_rejected(pool) -> None:  # type: ignore[no-untyped-def]
+    for change in (
+        {"tags": pool.tags[:3]},
+        {"max_minutes": 5},
+        {"rarity_by_time": {540: (5, 3)}},  # window the wrong way round
+        {"rarity_by_time": {9999: (1, 6)}},  # longer than the longest recruitment
+        {"special_tags": {"Top Operator": 7}},
+    ):
+        with pytest.raises(UntrustedDataError):
+            validate_pool(dataclasses.replace(pool, **change))
+
+
+def test_many_changed_tags_are_reported(pool) -> None:  # type: ignore[no-untyped-def]
+    changed = dataclasses.replace(pool, tags=pool.tags[5:])
+    assert any("tags" in note for note in check_change(pool, changed))
+
+
+@pytest.mark.parametrize("text", ["not json", '{"schema_version": 1}'])
+def test_broken_pool_file_is_a_clear_error(text: str, tmp_path: Path) -> None:
+    path = tmp_path / "pool.json"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(PoolError):
+        load_pool(path)

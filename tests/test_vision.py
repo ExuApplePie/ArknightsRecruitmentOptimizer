@@ -301,3 +301,164 @@ def test_reader_collects_only_unknown_tags_when_enabled(tmp_path) -> None:  # ty
     frame = cv2.imread(str(next(iter(sorted(FIXTURES.glob("*1440p*.webp"))))))
     ScreenTagReader(bank, ocr, ALL_TAGS).read(frame)  # no collector: nothing written
     assert not quiet.exists()
+
+
+# --- selected tags, imperfect text and the fallbacks -----------------------------------------
+
+
+def select(frame: np.ndarray, box: tuple[int, int, int, int]) -> None:
+    """Repaint a button the way a clicked tag looks: blue, with its label still white.
+
+    The blue is an approximation; no screenshot with a selected tag has been collected yet.
+    """
+    x, y, w, h = box
+    patch = frame[y : y + h, x : x + w]
+    gray = cv2.cvtColor(patch, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    dark = float(np.median(gray))
+    label = np.clip((gray - dark) / (255 - dark), 0, 1)[..., None]
+    blue = np.array([220, 152, 0], np.float32)
+    frame[y : y + h, x : x + w] = (blue * (1 - label) + 255 * label).astype(np.uint8)
+
+
+def with_selected(name: str, count: int) -> np.ndarray:
+    frame = load(name)
+    grid = find_tag_grid(frame)
+    assert grid is not None
+    for cell in grid.buttons[:count]:
+        select(frame, cell.box)
+    return frame
+
+
+@pytest.mark.parametrize("name", sorted(n for n in RECRUIT if "1440p" in n))
+def test_a_selected_blue_tag_is_still_read(name: str) -> None:
+    result = ScreenTagReader(TemplateBank.load()).read(with_selected(name, 1))
+    assert [canonical(t) for t in result.tags] == [canonical(t) for t in RECRUIT[name]["tags"]]
+
+
+@pytest.mark.parametrize("name", sorted(RECRUIT))
+@pytest.mark.parametrize("count", [1, 2, 3])
+def test_selected_tags_never_cause_a_wrong_answer(name: str, count: int) -> None:
+    """Missing a selected tag is tolerable (the app refuses fewer than five); inventing is not.
+
+    Known limit: with two or more selected, too few dark buttons are left to find the grid.
+    """
+    result = ScreenTagReader(TemplateBank.load()).read(with_selected(name, count))
+    expected = [canonical(t) for t in RECRUIT[name]["tags"]]
+    read = [canonical(t) for t in result.tags if t != "?"]
+    assert set(read) <= set(expected)
+    if len(result.tags) == 5 and "?" not in result.tags:
+        assert read == expected
+
+
+def test_a_tiny_picture_is_not_the_recruit_screen() -> None:
+    assert find_tag_grid(np.zeros((200, 300, 3), np.uint8)) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "tag"),
+    [("Specialis", "Specialist"), ("Defonder", "Defender"), ("Crowd-Contro1", "Crowd-Control")],
+)
+def test_ocr_near_misses_snap_to_the_right_tag_but_are_never_certain(text: str, tag: str) -> None:
+    from arknights_recruit.vision.classify import OcrReader
+    from arknights_recruit.vision.tags import ALL_TAGS
+
+    reading = OcrReader(ALL_TAGS).snap(text)
+    assert reading.tag == canonical(tag)
+    assert 0 < reading.confidence <= 0.9
+
+
+def test_ocr_text_between_two_tags_has_low_confidence() -> None:
+    from arknights_recruit.vision.classify import OcrReader
+    from arknights_recruit.vision.tags import ALL_TAGS
+
+    reading = OcrReader(ALL_TAGS).snap("Supporte")  # Support or Supporter?
+    assert reading.confidence < 0.6  # below the default threshold, so the app asks for a rescan
+
+
+@pytest.mark.parametrize(
+    ("ocr", "template", "winner"),
+    [
+        (("Medic", 0.5), ("Medic", 0.8), ("Medic", 0.8)),  # agreement keeps the higher confidence
+        (("Medic", 0.95), ("Melee", 1.0), ("Medic", 0.95)),  # certain text beats a template
+        (("Medic", 0.4), ("Melee", 0.8), ("Melee", 0.8)),  # unsure text loses to a near-exact image
+        (("Medic", 0.7), ("Melee", 0.3), ("Medic", 0.7)),  # ... but not to a weaker one
+        (("Medic", 0.4), (None, 0.0), ("Medic", 0.4)),
+        ((None, 0.0), ("Melee", 0.8), ("Melee", 0.8)),
+    ],
+)
+def test_who_wins_when_ocr_and_template_disagree(  # type: ignore[no-untyped-def]
+    ocr, template, winner, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from arknights_recruit.vision.classify import Reading
+
+    class Ocr:
+        available, parallel = True, False
+
+        def classify(self, crop: object) -> Reading:
+            return Reading(*ocr, "ocr")
+
+    reader = ScreenTagReader(TemplateBank({}), Ocr())  # type: ignore[arg-type]
+    monkeypatch.setattr(reader, "_template", lambda crop: Reading(*template, "template"))
+    reading = reader._read_button(None)
+    assert (reading.tag, reading.confidence) == winner
+
+
+def test_command_line_tesseract_is_used_when_the_library_is_missing(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """The slow fallback: pytesseract, one process per button, buttons read in parallel."""
+    import sys
+    import types
+
+    from arknights_recruit.vision import tesseract_api
+    from arknights_recruit.vision.classify import OcrReader
+    from arknights_recruit.vision.tags import ALL_TAGS
+
+    fake = types.SimpleNamespace(
+        get_tesseract_version=lambda: "5",
+        image_to_string=lambda image, config: "Sniper\n",
+    )
+    monkeypatch.setattr(tesseract_api, "open_engine", lambda extra=(): None)
+    monkeypatch.setitem(sys.modules, "pytesseract", fake)
+    ocr = OcrReader(ALL_TAGS)
+    assert ocr.available and ocr.backend == "subprocess" and ocr.parallel
+    result = ScreenTagReader(TemplateBank({}), ocr, ALL_TAGS).read(
+        load("recruit_1440p_8df59e2a.webp")
+    )
+    assert result.tags == ("Sniper",) * 5
+
+
+def test_templates_survive_saving_and_a_missing_file_means_none(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    bank = TemplateBank.load()
+    bank.save(tmp_path / "t.npz")
+    again = TemplateBank.load(tmp_path / "t.npz")
+    assert again.tags == bank.tags
+    assert all(len(again.templates[t]) == len(bank.templates[t]) for t in bank.tags)
+    assert TemplateBank.load(tmp_path / "missing.npz").tags == set()
+
+
+def test_tesseract_dir_variable_is_searched(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from arknights_recruit.vision import tesseract_api
+
+    monkeypatch.setenv("TESSERACT_DIR", str(tmp_path))
+    assert tesseract_api.candidate_dirs()[0] == tmp_path
+
+
+def test_a_broken_tesseract_library_is_reported_not_raised(tmp_path, monkeypatch, caplog) -> None:  # type: ignore[no-untyped-def]
+    from arknights_recruit.vision import tesseract_api
+
+    dll = tmp_path / "libtesseract-5.dll"
+    dll.write_bytes(b"not a library")
+    monkeypatch.setattr(tesseract_api, "locate", lambda extra=(): (dll, tmp_path))
+    assert tesseract_api.open_engine() is None
+    assert "Could not load Tesseract" in caplog.text
+
+
+def test_a_full_disk_does_not_stop_a_scan(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from arknights_recruit.vision import samples
+
+    collector = samples.SampleCollector(tmp_path)
+    crop = np.full((80, 260, 3), 40, np.uint8)
+    monkeypatch.setattr(samples.cv2, "imwrite", lambda path, image: False)
+    for _ in range(samples.PER_TAG + 1):
+        assert collector.offer("Slow", 1.0, crop) is False
+    monkeypatch.undo()
+    assert collector.offer("Slow", 1.0, crop)  # failed saves did not use up the allowance

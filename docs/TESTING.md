@@ -1,6 +1,6 @@
 # Test suite: what is covered, why, and what is not
 
-228 test cases in 10 files (`pytest` counts each parametrised value as a case). Run them with
+302 test cases in 10 files (`pytest` counts each parametrised value as a case). Run them with
 
 ```
 pip install -e ".[dev,ocr]"
@@ -11,26 +11,68 @@ Tests that need the in-process Tesseract engine or Tesseract itself **skip** (th
 when it is not installed, so a plain CI runner still passes; on a machine with Tesseract every
 case runs. Everything runs offline: game data is a small synthetic copy (`tests/conftest.py`).
 
+## Coverage matrix
+
+Measured on 2026-12-23 on Windows with Tesseract installed: 302 passed, none skipped, 79% overall
+(line and branch coverage, including `scripts/`).
+
+✅ tested · 🟡 partly tested · ❌ no automated test · – does not apply. "Real data" means real
+screenshots, the bundled pool or a real Tesseract install.
+
+| Area | Coverage | Normal use | Errors and edge cases | Real data |
+|---|---:|:-:|:-:|:-:|
+| Solver (`solver.py`) | 97% | ✅ | ✅ | ✅ |
+| Overlay text rows (`rows.py`) | 100% | ✅ | ✅ | ❌ |
+| Settings (`config.py`) | 97% | ✅ | ✅ | – |
+| Pool building and validation (`build_pool.py`, `pool.py`, `validate.py`) | 100% | ✅ | ✅ | ✅ |
+| Finding the tag buttons (`vision/grid.py`) | 95% | ✅ | 🟡 selected tags are simulated | ✅ |
+| Reading tags (`vision/classify.py`, `vision/reader.py`) | 91–95% | ✅ | ✅ | 🟡 13 of 29 tags |
+| Tesseract engine (`vision/tesseract_api.py`) | 88% | ✅ | 🟡 | ✅ |
+| Sample collection (`vision/samples.py`) | 100% | ✅ | ✅ | ✅ |
+| Scan cycle and watch loop (`app.py`) | 97% | ✅ | ✅ | ❌ fakes only |
+| Change detector (`watch.py`) | 98% | ✅ | ✅ | 🟡 |
+| Command line (`cli.py`) | 95% | ✅ | ✅ | 🟡 |
+| `scan IMAGE` (`runtime.py`) | 46% (whole file) | ✅ | ✅ | ✅ |
+| Hotkey parsing, overlay placement (`hotkeys.py`, `geometry.py`) | 80–95% | ✅ | ✅ | – |
+| Live startup (`run_live` in `runtime.py`) | 0% | ❌ by hand | ❌ | ❌ |
+| Hotkey registration and presses (`hotkeys.py`) | 0% | ❌ by hand | ❌ | ❌ |
+| Overlay window (`overlay/tk_overlay.py`) | 25%* | ❌ by hand | ❌ | ❌ |
+| Window search and cursor (`winapi.py`) | 39%* | ❌ by hand | ❌ | ❌ |
+| Screen capture (`capture.py`) | 0% | ❌ by hand | ❌ | ❌ |
+
+\* Only definitions that run on import; no behaviour is tested. "By hand" means the maintainer
+checks the live app against the game instead.
+
+To measure again (`pip install coverage` first; it is not in the `dev` extra):
+
+```
+coverage run --branch --source=src/arknights_recruit,scripts,packaging -m pytest
+coverage report -m
+```
+
+A covered line is not proof that a test would notice a bug in it. When a test guards something
+important, break the code on purpose and check that the test fails.
+
 ## How the suite is organised
 
 | File | Cases | What it protects |
 |---|---:|---|
-| `test_vision.py` | 53 | Finding and reading the tag buttons; OCR and latency |
+| `test_vision.py` | 97 | Finding and reading the tag buttons; OCR and latency |
 | `test_config.py` | 28 | Settings file, validation, and editing settings from the command line |
-| `test_untrusted_data.py` | 27 | Treating downloaded game data as hostile |
-| `test_rows_and_app.py` | 26 | The scan cycle: reading, retrying, solving, what the overlay is told |
-| `test_watch.py` | 21 | Watch mode: the change detector and the loop around the mouse cursor |
+| `test_untrusted_data.py` | 37 | Treating downloaded game data as hostile |
+| `test_rows_and_app.py` | 27 | The scan cycle: reading, retrying, solving, what the overlay is told |
+| `test_watch.py` | 26 | Watch mode: the change detector and the loop around the mouse cursor |
 | `test_hotkeys_geometry.py` | 23 | Hotkey parsing and overlay placement maths |
-| `test_build_pool.py` | 15 | Turning game tables into the recruitment pool |
-| `test_solver.py` | 17 | Which operators a tag combination can produce |
-| `test_cli.py` | 9 | The command line as a user runs it |
-| `test_packaging.py` | 7 | Bundling Tesseract into the exe, and `doctor` |
+| `test_build_pool.py` | 16 | Turning game tables into the recruitment pool |
+| `test_solver.py` | 18 | Which operators a tag combination can produce |
+| `test_cli.py` | 22 | The command line as a user runs it |
+| `test_packaging.py` | 8 | Bundling Tesseract into the exe, and `doctor` |
 
 Three kinds of evidence are used, in this order of preference: **real screenshots** (for what
 the screen really looks like), **the bundled real pool** (for game rules that must stay true after
 a data refresh), and **small synthetic data** (so each rule is tested in isolation and fast).
 
-## `test_vision.py`: reading the screen (53)
+## `test_vision.py`: reading the screen (97)
 
 Real screenshots live in `tests/fixtures/` with their labels in `manifest.json`: four different
 tag sets at 1080p and at 1440p, plus the recruitment menu (a screen that must *not* be read).
@@ -70,12 +112,20 @@ tag sets at 1080p and at 1440p, plus the recruitment menu (a screen that must *n
   folder is searched first; and with no engine and no `pytesseract` the reader degrades to
   "unavailable" instead of crashing. Matters for a packaged exe that cannot assume an install.
 
-Sample collection (2 tests, in `test_vision.py`): a picture is saved only when the reader is sure
+* **Selected tags (28).** A clicked tag turns blue. One selected tag is still read, and one to
+  three never produce a wrong answer. The blue is painted onto real screenshots, not captured.
+* **Imperfect text (4).** Near misses (`Specialis`) snap to the right tag without being called
+  certain; text between two tags (`Supporte`) scores too low to be trusted.
+* **OCR against templates (6).** Which reader wins when they agree, disagree or see nothing.
+* **Fallbacks (6).** Command-line Tesseract, a library that will not load, `TESSERACT_DIR`, a
+  template file that is missing or saved again, a failed sample save, and a tiny picture.
+
+Sample collection (3 tests, in `test_vision.py`): a picture is saved only when the reader is sure
 of the tag and the tag has no template, no more than three per tag and size, the cap survives a
 restart, and a reader without a collector writes nothing. The reader test removes the Guard and
 Sniper templates because every tag in the fixtures already has one.
 
-## `test_rows_and_app.py`: the scan cycle (26)
+## `test_rows_and_app.py`: the scan cycle (27)
 
 Uses fake sources, readers and overlays, so the whole cycle runs without a game or a display.
 
@@ -116,7 +166,7 @@ Uses fake sources, readers and overlays, so the whole cycle runs without a game 
   four kinds of invalid result are refused; and the command leaves the file unchanged when the
   new value is bad.
 
-## `test_untrusted_data.py`: hostile upstream data (27)
+## `test_untrusted_data.py`: hostile upstream data (37)
 
 The operator data is downloaded from a third party, so it is validated as untrusted
 (ADR 0013).
@@ -128,20 +178,24 @@ The operator data is downloaded from a third party, so it is validated as untrus
   number of operators are rejected; a tampered pool file is refused at load.
 * **Churn (1).** A large change is reported but not blocked (informational by design).
 * **Bundled data (1).** The shipped pool passes its own validation.
+* **Redirects (6).** A redirect to another host, or down to plain HTTP, is refused, and the
+  downloader is really built with that guard.
+* **Numbers and files (4).** Implausible tag counts, times, rarity windows and special tags are
+  rejected; many changed tags are reported; a broken pool file is a clear error.
 * **Downloads (5).** Only HTTPS GitHub-raw URLs are fetched; `NaN`, non-objects, invalid
   UTF-8, deeply nested and over-size bodies are rejected.
 
-## `test_build_pool.py`: game tables to pool (15)
+## `test_build_pool.py`: game tables to pool (16)
 
 Synthetic game tables (`conftest.py`) exercise each rule separately: recruitment text parsing;
 names with literal quotes; skipping unobtainable operators and tokens; same name at two rarities
 resolved by star; tags derived from profession, position and listed tags; rarity windows and
 special tags converted to stars; unresolvable operators, unknown professions and tags the game
 never defined all fail loudly; the content fingerprint is stable and changes when tags or rarity
-windows change; the pool round-trips through JSON; an unknown schema is rejected; and the real
+windows change; missing fields and odd values are refused; the pool round-trips through JSON; an unknown schema is rejected; and the real
 bundled pool satisfies the structural game rules (all Top Operators are 6★, and so on).
 
-## `test_solver.py`: recruitment rules (17)
+## `test_solver.py`: recruitment rules (18)
 
 All tags must match; Top Operator guarantees 6★ only at the maximum time; Senior Operator
 guarantees 5★; 6★ never appear without Top Operator; duration limits the rarity window (and an
@@ -155,18 +209,21 @@ treated as 1★-only, and the real pool is checked, so that the known minimal co
 and a data refresh that changes them is noticed. `test_rows_and_app.py` adds one test that the
 row says "1★ only".
 
-## `test_watch.py`: watch mode (21)
+## `test_watch.py`: watch mode (26)
 
 * **Change detector (10).** A dust-sized change is ignored while a real change is not; the first
   look reads at once; an unchanged screen is never re-read; a changed screen waits until it stops
   moving; an endlessly animated one is read after 1.5 s anyway; two reads are never closer than
-  0.3 s; an unsure read is retried only three times; a blocked read is looked at again after
+  0.15 s; an unsure read is retried only three times; a blocked read is looked at again after
   1 s; a read skipped because a manual scan was running is repeated; leaving the recruitment
   screen and coming back rescans; a screen fading in is tried before it stops moving, but only
   while nothing is up; the idle check interval stays at or below 0.15 s; hovering the mouse over a tag after an answer
   is up keeps that answer; `robot_one_star` (on by default) shows or hides every 1★ row end to end.
+* **When things go wrong (5).** The game window closing and reopening shows the tags again; a
+  window that vanishes mid-check is harmless; a source without the cheap strip is polled; an error
+  in one check does not end the loop; the real watch thread reads the screen by itself.
 * **Real screenshots (1).** The signature of an identical strip is identical.
-* **Loop behaviour (5).** The mouse over a tag shows "Mouse is covering a tag" once (no flicker)
+* **Loop behaviour.** The mouse over a tag shows "Mouse is covering a tag" once (no flicker)
   and keeps looking; moving the mouse produces the answer with no key press; a new screen is
   shown once and nothing is redrawn or re-captured while it is unchanged; leaving keeps the last answer up;
   the same tags after a round trip are shown again; the hotkey starts and stops the loop.
@@ -176,7 +233,7 @@ move at most 0.5% of the signature blocks, a different set of tags at least 0.7%
 is thin, which is why a false alarm only costs a re-read and a missed change is caught by the
 5-second heartbeat. Not tested: the live capture of the strip and the hotkey (Windows only).
 
-## `test_packaging.py`: the bundled Tesseract and `doctor` (7)
+## `test_packaging.py`: the bundled Tesseract and `doctor` (8)
 
 These skip when Tesseract is not installed (and the collector tests also need `pefile`).
 
@@ -193,19 +250,21 @@ These skip when Tesseract is not installed (and the collector tests also need `p
 * **`test_doctor_passes_with_the_fast_engine`, `test_doctor_exits_nonzero_when_ocr_is_missing`.**
   `doctor` is the CI smoke test's check, so it must succeed with the engine and exit 1 without.
 
-## `test_hotkeys_geometry.py` (23) and `test_cli.py` (9)
+## `test_hotkeys_geometry.py` (23) and `test_cli.py` (22)
 
 Hotkey parsing (modifiers, function keys, punctuation, word names), the single-key flag, eight
 malformed hotkeys; overlay corner placement, clamping when the window is bigger than the area,
 and an unknown corner. CLI: solving, sloppy names, unknown tag, more than five tags, `--all`,
 dropping redundant tags, `config init` being repeatable, and a bad config being reported rather
-than raised.
+than raised; `--minutes`; `config path` and `config open` (the editor is faked); `scan IMAGE` on a
+real screenshot, the menu and a missing file; and `data check` and `data build` with a faked
+download, including exit code 3, which the weekly refresh workflow depends on.
 
 ## Known gaps
 
 Ordered roughly by how likely they are to matter.
 
-1. **The Windows layers have no automated test.** Real screen capture (`capture.py`,
+1. **The Windows layers have no automated test** and are checked by hand. Real screen capture (`capture.py`,
    `winapi.py`), global hotkey registration, the Tk overlay window and `run_live` are never
    executed by the suite. The `windows` and `network` pytest markers are declared but no test uses
    them. The overlay *drawing* was checked by rendering it to an image by hand, not by a test.
@@ -235,8 +294,8 @@ Ordered roughly by how likely they are to matter.
 7. **Retry behaviour is tested for merging, not for timing or real dust.** The 0.25 s wait and
    the limit of two retries are not asserted, and nothing proves a retried frame actually has
    different dust.
-8. **First-run and packaging paths.** Creating the settings file on first run (`run_live`) and
-   `config open` (which launches an editor) are untested. The bundled-Tesseract exe is checked
+8. **First-run and packaging paths.** Creating the settings file on first run (`run_live`) is
+   untested. The bundled-Tesseract exe is checked
    by the build's smoke test (`doctor`, `scan`, `config set`, run with the runner's own Tesseract
    uninstalled) rather than by pytest, and that workflow has so far been exercised only by a
    local build, not on GitHub's runners. The exe does not run the live overlay in that test.
@@ -246,6 +305,10 @@ Ordered roughly by how likely they are to matter.
 10. **Concurrency is lightly covered.** Only "auto-scan skips while a manual scan holds the
     lock"; no test for two hotkey presses in quick succession.
 11. **CI and data-refresh workflows are not tested**, only the code they call.
+12. **Two or more selected tags hide the recruitment screen.** The grid needs four dark buttons,
+    and a selected tag is blue, so with two selected a scan says "Recruitment screen not found".
+    Seen with simulated blue only: confirm it with a real screenshot, then add that to the
+    fixtures. Watch mode keeps the answer that is already up.
 
 ## Small things worth tidying
 

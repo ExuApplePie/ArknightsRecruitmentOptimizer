@@ -121,3 +121,20 @@ def test_bundled_pool_loads_and_satisfies_game_rules() -> None:
     assert senior and all(op.rarity == 5 for op in senior)
     assert all(op.tags <= set(pool.tags) for op in pool.operators)
     assert set(pool.tags).isdisjoint(pool.unused_tags)
+
+
+def test_missing_game_fields_and_odd_values_fail_loudly() -> None:
+    no_tags = make_gacha()
+    del no_tags["gachaTags"]
+    odd_special = make_gacha()
+    odd_special["specialTagRarityTable"] = {"11": [4, 5]}
+    odd_rarity = make_characters()
+    odd_rarity["char_i1"]["rarity"] = "SIX"
+    for gacha, characters in (
+        (no_tags, make_characters()),
+        (odd_special, make_characters()),
+        (make_gacha(), odd_rarity),
+        (make_gacha("All Possible Operators but no list"), make_characters()),
+    ):
+        with pytest.raises(PoolBuildError):
+            build_pool(gacha, characters, check_size=False)
