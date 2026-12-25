@@ -1,0 +1,90 @@
+{
+ "recruit_1440p_8df59e2a.webp": {
+  "tags": [
+   "Defender",
+   "Medic",
+   "Healing",
+   "Starter",
+   "AoE"
+  ],
+  "height": 1440
+ },
+ "recruit_1440p_024e112e.webp": {
+  "tags": [
+   "Sniper",
+   "Defender",
+   "Supporter",
+   "Ranged",
+   "Starter"
+  ],
+  "height": 1440
+ },
+ "recruit_1440p_b3aef2e0.webp": {
+  "tags": [
+   "Guard",
+   "Sniper",
+   "Melee",
+   "DP-Recovery",
+   "AoE"
+  ],
+  "height": 1440
+ },
+ "recruit_1440p_ac913a5b.webp": {
+  "tags": [
+   "Defender",
+   "Medic",
+   "Specialist",
+   "Healing",
+   "Fast-Redeploy"
+  ],
+  "height": 1440
+ },
+ "recruit_1080p_ee3bc2d1.webp": {
+  "tags": [
+   "Sniper",
+   "Defender",
+   "Supporter",
+   "Ranged",
+   "Starter"
+  ],
+  "height": 1080
+ },
+ "recruit_1080p_502338dc.webp": {
+  "tags": [
+   "Defender",
+   "Medic",
+   "Healing",
+   "Starter",
+   "AoE"
+  ],
+  "height": 1080
+ },
+ "recruit_1080p_323aa9ec.webp": {
+  "tags": [
+   "Defender",
+   "Medic",
+   "Specialist",
+   "Healing",
+   "Fast-Redeploy"
+  ],
+  "height": 1080
+ },
+ "recruit_1080p_f47dfa5e.webp": {
+  "tags": [
+   "Guard",
+   "Sniper",
+   "Melee",
+   "DP-Recovery",
+   "AoE"
+  ],
+  "height": 1080
+ },
+ "menu_1440p.webp": {
+  "tags": null,
+  "height": 1440
+ },
+ "menu_1080p.webp": {
+  "tags": null,
+  "height": 1080
+ }
+}

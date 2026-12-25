@@ -1,0 +1,62 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "arknights-recruit"
+version = "0.3.0"
+description = "Reads Arknights recruitment tags from the PC client and shows the best tag combinations in an overlay."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "numpy>=1.26",
+    "opencv-python-headless>=4.9",
+    "mss>=9.0; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+# Cross-check results against the akgcc recruit website (dev / diagnostics only).
+verify = ["playwright>=1.40"]
+# Text fallback when template matching is unsure.
+# pytesseract pulls in Pillow, so a patched floor is required here.
+ocr = ["pytesseract>=0.3.10", "pillow>=12.0"]
+dev = ["pytest>=8", "ruff>=0.5", "mypy>=1.10", "pyinstaller>=6.5", "pefile>=2023.2"]
+
+[project.scripts]
+ark-recruit = "arknights_recruit.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+arknights_recruit = ["data/*.json", "data/*.npz"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = [
+    "network: needs internet access (skipped by default in CI unless enabled)",
+    "windows: needs Windows-only APIs",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+# The formatter owns layout; long string literals are fine.
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"  # numpy 2.x stubs need 3.12 syntax; tests still run on 3.11
+strict = true
+files = ["src"]
+# The live app is Windows-only; checking as win32 lets mypy see ctypes.windll.
+platform = "win32"
+
+[[tool.mypy.overrides]]
+module = ["mss", "mss.*", "cv2", "cv2.*", "pytesseract", "pytesseract.*"]
+ignore_missing_imports = true
