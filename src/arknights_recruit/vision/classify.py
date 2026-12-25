@@ -1,12 +1,12 @@
 """Turn a cropped tag button into a tag name.
 
-Two readers, in order of preference:
+Two readers (``reader.py`` combines them):
 
-1. **Template matching** against glyph images learned from real game screenshots. It needs no
-   extra software, runs in about a millisecond, and is immune to OCR misreads, but it only knows
-   the tags we have a screenshot of.
-2. **Tesseract**, constrained to the pool's tag vocabulary, for any tag without a template. It is
-   optional: if it is not installed, unknown tags are reported as unreadable rather than guessed.
+1. **Tesseract**, the main reader, snapped to the fixed tag list in ``tags.py``. It is optional:
+   without it only tags with a template can be read, and the others are reported as unreadable
+   rather than guessed.
+2. **Template matching** against glyph images learned from real game screenshots, as a second
+   opinion. It only knows the tags we have a screenshot of.
 
 Both return a confidence in 0..1 that is the *margin over the runner-up*, so an ambiguous read
 scores low instead of confidently wrong.

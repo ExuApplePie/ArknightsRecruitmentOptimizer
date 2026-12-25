@@ -1,6 +1,6 @@
 # Test suite: what is covered, why, and what is not
 
-302 test cases in 10 files (`pytest` counts each parametrised value as a case). Run them with
+306 test cases in 10 files (`pytest` counts each parametrised value as a case). Run them with
 
 ```
 pip install -e ".[dev,ocr]"
@@ -57,22 +57,22 @@ important, break the code on purpose and check that the test fails.
 
 | File | Cases | What it protects |
 |---|---:|---|
-| `test_vision.py` | 97 | Finding and reading the tag buttons; OCR and latency |
+| `test_vision.py` | 98 | Finding and reading the tag buttons; OCR and latency |
 | `test_config.py` | 28 | Settings file, validation, and editing settings from the command line |
 | `test_untrusted_data.py` | 37 | Treating downloaded game data as hostile |
-| `test_rows_and_app.py` | 27 | The scan cycle: reading, retrying, solving, what the overlay is told |
+| `test_rows_and_app.py` | 28 | The scan cycle: reading, retrying, solving, what the overlay is told |
 | `test_watch.py` | 26 | Watch mode: the change detector and the loop around the mouse cursor |
 | `test_hotkeys_geometry.py` | 23 | Hotkey parsing and overlay placement maths |
 | `test_build_pool.py` | 16 | Turning game tables into the recruitment pool |
 | `test_solver.py` | 18 | Which operators a tag combination can produce |
-| `test_cli.py` | 22 | The command line as a user runs it |
+| `test_cli.py` | 24 | The command line as a user runs it |
 | `test_packaging.py` | 8 | Bundling Tesseract into the exe, and `doctor` |
 
 Three kinds of evidence are used, in this order of preference: **real screenshots** (for what
 the screen really looks like), **the bundled real pool** (for game rules that must stay true after
 a data refresh), and **small synthetic data** (so each rule is tested in isolation and fast).
 
-## `test_vision.py`: reading the screen (97)
+## `test_vision.py`: reading the screen (98)
 
 Real screenshots live in `tests/fixtures/` with their labels in `manifest.json`: four different
 tag sets at 1080p and at 1440p, plus the recruitment menu (a screen that must *not* be read).
@@ -96,6 +96,8 @@ tag sets at 1080p and at 1440p, plus the recruitment menu (a screen that must *n
   find nothing for dashed tags.
 * **`test_fixed_vocabulary_matches_the_pool`.** Every tag in the hand-kept `ALL_TAGS` list exists
   in the pool, so the reader can never return a tag the solver rejects.
+* **`test_every_pool_tag_can_be_read`.** The reverse: a data refresh that adds a tag fails until the
+  tag is added to `ALL_TAGS`.
 * **`test_lookalike_tags_are_not_flagged_unsure` (8).** Medic/Melee and Sniper/Starter, which
   look alike, must clear the confidence threshold when read correctly (they used to be flagged
   "unsure" every time).
@@ -125,7 +127,7 @@ of the tag and the tag has no template, no more than three per tag and size, the
 restart, and a reader without a collector writes nothing. The reader test removes the Guard and
 Sniper templates because every tag in the fixtures already has one.
 
-## `test_rows_and_app.py`: the scan cycle (27)
+## `test_rows_and_app.py`: the scan cycle (28)
 
 Uses fake sources, readers and overlays, so the whole cycle runs without a game or a display.
 
@@ -135,6 +137,8 @@ Uses fake sources, readers and overlays, so the whole cycle runs without a game 
   styling (`HIGHLIGHT_BACKGROUND`/`BADGES`); the "Saw: …" line marks doubtful tags with `?`.
 * **Refusals (4).** Missing game window, wrong screen, low confidence and "not five tags" each
   show a clear message and never a guess. Behind this is the project's rule to fail loudly.
+* **Errors (1).** A scan that raises replaces the "Scanning…" card, is logged and releases the
+  lock.
 * **`test_scan_shows_highlights`, `test_scan_with_nothing_worth_showing`.** The normal and the
   empty outcome, each followed by the "Saw" line.
 * **`test_scanning_acknowledgement_is_drawn_before_the_screen_is_captured`.** The "Scanning…"
@@ -250,14 +254,14 @@ These skip when Tesseract is not installed (and the collector tests also need `p
 * **`test_doctor_passes_with_the_fast_engine`, `test_doctor_exits_nonzero_when_ocr_is_missing`.**
   `doctor` is the CI smoke test's check, so it must succeed with the engine and exit 1 without.
 
-## `test_hotkeys_geometry.py` (23) and `test_cli.py` (22)
+## `test_hotkeys_geometry.py` (23) and `test_cli.py` (24)
 
 Hotkey parsing (modifiers, function keys, punctuation, word names), the single-key flag, eight
 malformed hotkeys; overlay corner placement, clamping when the window is bigger than the area,
 and an unknown corner. CLI: solving, sloppy names, unknown tag, more than five tags, `--all`,
 dropping redundant tags, `config init` being repeatable, and a bad config being reported rather
 than raised; `--minutes`; `config path` and `config open` (the editor is faked); `scan IMAGE` on a
-real screenshot, the menu and a missing file; and `data check` and `data build` with a faked
+real screenshot, the menu and a missing file, and its refusal of an unsure read; and `data check` and `data build` with a faked
 download, including exit code 3, which the weekly refresh workflow depends on.
 
 ## Known gaps

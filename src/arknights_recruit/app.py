@@ -17,7 +17,6 @@ from .watch import OFFSCREEN_TICK, ChangeWatcher, signature
 
 log = logging.getLogger(__name__)
 
-EXPECTED_TAGS = 5
 RETRIES = 2  # extra looks at a fresh frame when a scan is unreliable (the dust drifts)
 RETRY_DELAY = 0.25  # seconds between looks
 
@@ -79,26 +78,36 @@ class RecruitApp:
         started = time.perf_counter()
         # Instant acknowledgement: the user should see the key press did something right away.
         self.overlay.show([OverlayRow("Scanning…", "Reading the recruitment tags", "info")])
-        with self._lock:
-            frame = self.source.grab()
-            grabbed = time.perf_counter()
-            if frame is None:
-                log.warning("Game window not found (pattern %r)", self.config.window.title_regex)
-                rows = [OverlayRow("Game window not found", "Is Arknights open?", "warning")]
-            else:
-                frame, result = self._read_with_retries(frame)
-                if self._cursor_in_the_way(frame, result):
-                    log.warning("The mouse cursor is covering a tag; asking the user to move it")
-                    rows = [
-                        OverlayRow(
-                            "Mouse is covering a tag", "Move the mouse, then rescan", "warning"
-                        ),
-                        self._seen(result),
-                    ]
+        frame, grabbed = None, started
+        try:
+            with self._lock:
+                frame = self.source.grab()
+                grabbed = time.perf_counter()
+                if frame is None:
+                    log.warning(
+                        "Game window not found (pattern %r)", self.config.window.title_regex
+                    )
+                    rows = [OverlayRow("Game window not found", "Is Arknights open?", "warning")]
                 else:
-                    rows = self._rows_for(result)
-                    if result.screen_found and not self._is_reliable(result):
-                        self._save_failure(frame, result)
+                    frame, result = self._read_with_retries(frame)
+                    if self._cursor_in_the_way(frame, result):
+                        log.warning(
+                            "The mouse cursor is covering a tag; asking the user to move it"
+                        )
+                        rows = [
+                            OverlayRow(
+                                "Mouse is covering a tag", "Move the mouse, then rescan", "warning"
+                            ),
+                            self._seen(result),
+                        ]
+                    else:
+                        rows = self._rows_for(result)
+                        if result.screen_found and not self._is_reliable(result):
+                            self._save_failure(frame, result)
+        except Exception:
+            # Without this the "Scanning…" card would stay up and the error would miss the log.
+            log.exception("Scan failed")
+            rows = [OverlayRow("Scan failed", "Try again, or see the log", "warning")]
         done = time.perf_counter()
         self.overlay.show(rows)
         log.info(
@@ -259,10 +268,7 @@ class RecruitApp:
 
     # -- shared ---------------------------------------------------------------------------
     def _is_reliable(self, result: ScanResult) -> bool:
-        return (
-            len(result.detections) == EXPECTED_TAGS
-            and result.min_confidence >= self.config.detection.min_confidence
-        )
+        return result.is_reliable(self.config.detection.min_confidence)
 
     def _read_with_retries(self, frame: Any) -> tuple[Any, ScanResult]:
         """Read `frame`; while the read is unreliable, look again at fresh frames and keep the

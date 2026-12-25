@@ -398,3 +398,18 @@ def test_one_star_only_rows_say_so(pool: RecruitPool) -> None:
     assert (
         row.kind == "robot" and "1★ only" in row.heading and "3:10:00" in row.heading
     )  # longest 1★ time here
+
+
+def test_a_failing_scan_replaces_the_scanning_card(
+    pool: RecruitPool, caplog: pytest.LogCaptureFixture
+) -> None:
+    class BrokenSource(FakeSource):
+        def grab(self) -> Any | None:
+            raise OSError("capture failed")
+
+    app, overlay = make_app(pool, BrokenSource(), ScanResult((), screen_found=False))
+    rows = app.scan()
+    assert rows[0].heading == "Scan failed" and rows[0].kind == "warning"
+    assert overlay.shown[-1] == rows
+    assert "capture failed" in caplog.text
+    assert app.scan()[0].heading == "Scan failed"  # the lock was released

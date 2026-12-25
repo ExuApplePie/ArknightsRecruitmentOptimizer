@@ -41,7 +41,11 @@ def build_rows(
     hidden = len(highlights) - len(rows)
     if hidden > 0:
         rows.append(
-            OverlayRow(f"+{hidden} more combinations", "see the log or `ark-recruit solve`", "info")
+            OverlayRow(
+                f"+{hidden} more combinations",
+                "run `ark-recruit solve` with these tags to list them",
+                "info",
+            )
         )
     return rows
 

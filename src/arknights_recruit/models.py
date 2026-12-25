@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+EXPECTED_TAGS = 5  # tag buttons on a recruitment screen
+
 
 @dataclass(frozen=True, slots=True)
 class Operator:
@@ -87,6 +89,10 @@ class ScanResult:
     @property
     def min_confidence(self) -> float:
         return min((d.confidence for d in self.detections), default=0.0)
+
+    def is_reliable(self, min_confidence: float) -> bool:
+        """All the tags were found and each was read well enough to solve from."""
+        return len(self.detections) == EXPECTED_TAGS and self.min_confidence >= min_confidence
 
 
 @dataclass(frozen=True, slots=True)

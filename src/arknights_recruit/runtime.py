@@ -8,7 +8,7 @@ import threading
 from pathlib import Path
 
 from .config import Config, config_dir, default_config_path, ensure_config_file
-from .models import OverlayRow, RecruitPool
+from .models import EXPECTED_TAGS, OverlayRow, RecruitPool
 from .rows import build_rows
 from .solver import highlights
 
@@ -30,8 +30,11 @@ def scan_image(image_path: Path, pool: RecruitPool, cfg: Config, *, show_all: bo
         return 1
     for detection in result.detections:
         print(f"  {detection.tag:<16} confidence {detection.confidence:.2f} at {detection.box}")
-    if len(result.detections) != 5:
-        print(f"Expected 5 tags, found {len(result.detections)}.")
+    if len(result.detections) != EXPECTED_TAGS:
+        print(f"Expected {EXPECTED_TAGS} tags, found {len(result.detections)}.")
+        return 1
+    if not result.is_reliable(cfg.detection.min_confidence):
+        print("Could not read the tags reliably, so no combinations are shown.")
         return 1
     if show_all:
         from .cli import print_all

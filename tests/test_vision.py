@@ -117,6 +117,14 @@ def test_fixed_vocabulary_matches_the_pool() -> None:
     assert set(ALL_TAGS) <= set(load_pool().tags)
 
 
+def test_every_pool_tag_can_be_read() -> None:
+    """A data refresh that adds a tag must fail until the tag is added to ALL_TAGS."""
+    from arknights_recruit.pool import load_pool
+    from arknights_recruit.vision.tags import ALL_TAGS
+
+    assert set(load_pool().tags) <= set(ALL_TAGS)
+
+
 @pytest.mark.parametrize("name", sorted(RECRUIT))
 def test_lookalike_tags_are_not_flagged_unsure(name: str) -> None:
     """Medic/Melee and Sniper/Starter read correctly and must clear the default threshold."""

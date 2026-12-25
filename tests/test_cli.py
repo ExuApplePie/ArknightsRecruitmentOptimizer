@@ -9,7 +9,7 @@ import pytest
 
 from arknights_recruit import cli
 from arknights_recruit.cli import EXIT_DRIFT, EXIT_ERROR, EXIT_OK, main, resolve_tags
-from arknights_recruit.models import RecruitPool
+from arknights_recruit.models import RecruitPool, ScanResult, TagDetection
 from arknights_recruit.pool import load_pool
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -209,6 +209,25 @@ def test_scan_reads_a_screenshot_file(extra: list[str], capsys: pytest.CaptureFi
     out = capsys.readouterr().out
     for tag in ("Guard", "Sniper", "Melee", "DP-Recovery", "AoE"):
         assert tag in out
+
+
+@pytest.mark.parametrize("extra", [[], ["--all"]])
+def test_scan_refuses_an_unsure_read(
+    extra: list[str], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tags = ["Top Operator", "Robot", "Healing", "Defender", "Starter"]
+    unsure = ScanResult(tuple(TagDetection(t, 0.3, (0, 0, 9, 9)) for t in tags), screen_found=True)
+
+    class UnsureReader:
+        def read(self, frame: object) -> ScanResult:
+            return unsure
+
+    monkeypatch.setattr("arknights_recruit.vision.build_reader", lambda pool, cfg: UnsureReader())
+    image = FIXTURES / "recruit_1440p_b3aef2e0.webp"
+    assert main(["scan", str(image), *extra]) == EXIT_ERROR
+    out = capsys.readouterr().out
+    assert "Could not read the tags reliably" in out
+    assert "Hoshiguma" not in out
 
 
 def test_scan_of_another_screen_or_a_missing_file_fails_clearly(
