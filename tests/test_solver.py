@@ -57,8 +57,8 @@ def test_rarity_window_rejects_out_of_range_time(pool: RecruitPool) -> None:
 def test_narrowing_tags_are_kept(pool: RecruitPool) -> None:
     combos = {c.tags for c in solver.all_combos(pool, ["Top Operator", "Defender"], 540)}
     assert ("Top Operator",) in combos
-    # Adding Defender narrows {Hoshiguma, Saria} to {Hoshiguma, Saria}: Saria is a Defender
-    # in the synthetic data, so it is redundant. Healing is the one that narrows.
+    # Adding Defender leaves {Hoshiguma, Saria} unchanged (both are Defenders in the synthetic
+    # data), so that pair is dropped as redundant. Healing does narrow the result.
     assert ("Defender", "Top Operator") not in combos
     combos = {c.tags for c in solver.all_combos(pool, ["Top Operator", "Healing"], 540)}
     assert ("Healing", "Top Operator") in combos
@@ -157,3 +157,11 @@ def test_real_pool_non_robot_one_star_only_combinations_are_the_known_few() -> N
         ("Nuker", "Specialist"),
         ("Sniper", "Support"),
     }
+
+
+def test_a_guaranteed_four_star_is_highlighted_and_lower_is_not(pool: RecruitPool) -> None:
+    """The threshold itself: exactly 4★ counts, and a combination that can give 3★ does not."""
+    found = solver.highlights(pool, ["Specialist", "DPS"], include_robot_one_star=False)
+    reasons = {h.result.tags: h.reason for h in found}
+    assert reasons[("Specialist",)] == "guaranteed-4-star"
+    assert ("DPS",) not in reasons  # Popukar (3★) can come from DPS alone

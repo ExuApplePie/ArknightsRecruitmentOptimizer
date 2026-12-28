@@ -17,11 +17,10 @@ log = logging.getLogger(__name__)
 
 def scan_image(image_path: Path, pool: RecruitPool, cfg: Config, *, show_all: bool) -> int:
     """Read tags from a screenshot file and print the recommendations (works on any OS)."""
-    import cv2
-
     from .vision import build_reader
+    from .vision.images import read_image
 
-    frame = cv2.imread(str(image_path))
+    frame = read_image(image_path)
     if frame is None:
         raise ValueError(f"Could not read an image from {image_path}")
     result = build_reader(pool, cfg).read(frame)
@@ -93,27 +92,26 @@ def run_live(pool: RecruitPool, cfg: Config, *, recordable: bool = False) -> int
         }
     )
     conflicts = listener.start()
-    notes = [
-        OverlayRow(
-            "Arknights recruit helper ready",
-            f"Press {cfg.hotkeys.toggle_watch} to watch (reads every recruitment screen by "
-            f"itself) or {cfg.hotkeys.scan} to scan once. "
-            "Change keys: run `ark-recruit config open`",
-            "info",
-        )
-    ]
+    ready = OverlayRow(
+        "Arknights recruit helper ready",
+        f"Press {cfg.hotkeys.toggle_watch} to watch (reads every recruitment screen by "
+        f"itself) or {cfg.hotkeys.scan} to scan once. "
+        "Change keys: run `ark-recruit config open`",
+        "info",
+    )
+    warnings = []
     if conflicts:
-        notes.append(
+        warnings.append(
             OverlayRow(
                 "Hotkey already in use: " + ", ".join(conflicts),
                 "Run `ark-recruit config set hotkeys.scan <keys>` or `config open`",
                 "warning",
             )
         )
-    overlay.show(notes)
-
     if cfg.detection.auto_scan:  # start in watch mode without a key press
-        app.start_watching()
+        app.start_watching(warnings)
+    else:
+        overlay.show([ready, *warnings])
 
     try:
         overlay.run()

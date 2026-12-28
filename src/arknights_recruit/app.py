@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -13,7 +14,7 @@ from .geometry import cursor_covers
 from .models import OverlayRow, RecruitPool, ScanResult, TagDetection
 from .rows import build_rows, nothing_to_show_row, seen_row
 from .solver import highlights
-from .watch import OFFSCREEN_TICK, ChangeWatcher, signature
+from .watch import MAX_ATTEMPTS, OFFSCREEN_TICK, ChangeWatcher, signature
 
 log = logging.getLogger(__name__)
 
@@ -70,6 +71,8 @@ class RecruitApp:
         self._auto_shown_for: tuple[str, ...] | None = None
         self._watch_stop: threading.Event | None = None
         self._blocked_notice = False  # the 'move the mouse' card is up (watch mode)
+        self._answer_up: tuple[str, ...] | None = None  # tags whose advice is on the overlay
+        self._unsure_reads = 0  # consecutive watch reads that contradict that advice
         self._watch_guard = threading.Lock()
         self._watch_thread: threading.Thread | None = None
 
@@ -78,7 +81,7 @@ class RecruitApp:
         started = time.perf_counter()
         # Instant acknowledgement: the user should see the key press did something right away.
         self.overlay.show([OverlayRow("Scanning…", "Reading the recruitment tags", "info")])
-        frame, grabbed = None, started
+        frame, result, grabbed = None, None, started
         try:
             with self._lock:
                 frame = self.source.grab()
@@ -109,6 +112,11 @@ class RecruitApp:
             log.exception("Scan failed")
             rows = [OverlayRow("Scan failed", "Try again, or see the log", "warning")]
         done = time.perf_counter()
+        # This card replaces whatever watch mode drew, so it must draw its own answer again.
+        self._auto_shown_for, self._blocked_notice, self._unsure_reads = None, False, 0
+        self._answer_up = None
+        if rows[0].kind != "warning" and result is not None and self._is_reliable(result):
+            self._answer_up = result.tags
         self.overlay.show(rows)
         log.info(
             "Scan took %.0f ms (capture %.0f, read and solve %.0f)",
@@ -131,28 +139,34 @@ class RecruitApp:
         self.start_watching()
         return True
 
-    def start_watching(self) -> None:
-        """Read the recruitment screen by itself whenever it appears or its tags change."""
+    def start_watching(self, warnings: Sequence[OverlayRow] = ()) -> None:
+        """Read the recruitment screen by itself whenever it appears or its tags change.
+
+        `warnings` are shown on the same card as the "Watching" message.
+        """
         with self._watch_guard:
             if self.watching:
                 return
             self._watch_stop = stop = threading.Event()
             self._auto_shown_for = None  # show the current screen again, even with the same tags
+            keys = self.config.hotkeys
+            self._answer_up = None
+            # Drawn before the thread starts, so its first answer cannot be overwritten by this.
+            self.overlay.show(
+                [
+                    OverlayRow(
+                        "Watching for the recruitment screen",
+                        f"Open a recruitment slot and the tags are read by themselves. "
+                        f"Press {keys.toggle_watch} to stop.",
+                        "info",
+                    ),
+                    *warnings,
+                ]
+            )
             self._watch_thread = threading.Thread(
                 target=self._watch_loop, args=(stop,), name="watch", daemon=True
             )
             self._watch_thread.start()
-        keys = self.config.hotkeys
-        self.overlay.show(
-            [
-                OverlayRow(
-                    "Watching for the recruitment screen",
-                    f"Open a recruitment slot and the tags are read by themselves. "
-                    f"Press {keys.toggle_watch} to stop.",
-                    "info",
-                )
-            ]
-        )
 
     def stop_watching_quietly(self) -> None:
         with self._watch_guard:
@@ -165,6 +179,7 @@ class RecruitApp:
 
     def stop_watching(self) -> None:
         self.stop_watching_quietly()
+        self._answer_up = None
         keys = self.config.hotkeys
         self.overlay.show(
             [
@@ -226,9 +241,30 @@ class RecruitApp:
                 had_card = self._auto_shown_for is not None or self._blocked_notice
                 self._auto_shown_for, self._blocked_notice = None, False
                 return "hidden" if had_card else "none"
+            if self._is_reliable(result) or self._cursor_in_the_way(frame, result):
+                self._unsure_reads = 0
             if not self._is_reliable(result):
                 if not self._cursor_in_the_way(frame, result):
-                    return "unsure"  # quiet: the next look usually reads it
+                    if not self._contradicts_answer(result):
+                        self._unsure_reads = 0
+                        return "unsure"  # quiet: the next look usually reads it
+                    self._unsure_reads += 1
+                    if self._unsure_reads < MAX_ATTEMPTS:
+                        return "unsure"
+                    # The advice on screen belongs to other tags and these will not read.
+                    self._auto_shown_for, self._answer_up = None, None
+                    self._unsure_reads = 0
+                    self.overlay.show(
+                        [
+                            OverlayRow(
+                                "Could not read the tags reliably",
+                                f"Press {self.config.hotkeys.scan} to scan again",
+                                "warning",
+                            ),
+                            self._seen(result),
+                        ]
+                    )
+                    return "unsure"
                 if self._auto_shown_for is not None and not self._blocked_notice:
                     # The answer for this screen is already up and the mouse has merely moved
                     # over a tag. Keep the answer; only a screen with no answer yet needs the
@@ -238,7 +274,7 @@ class RecruitApp:
                 # re-reads whenever the mouse moves); no key press is needed.
                 if self._blocked_notice:
                     return "blocked"
-                self._blocked_notice = True
+                self._blocked_notice, self._answer_up = True, None
                 rows = [
                     OverlayRow("Mouse is covering a tag", "Move the mouse off the tags", "warning"),
                     self._seen(result),
@@ -249,12 +285,27 @@ class RecruitApp:
             else:
                 self._blocked_notice = False
                 rows = self._rows_for(result)
-                self._auto_shown_for = result.tags
+                self._auto_shown_for = self._answer_up = result.tags
                 outcome = "shown"
         finally:
             self._lock.release()
         self.overlay.show(rows)
         return outcome
+
+    def _contradicts_answer(self, result: ScanResult) -> bool:
+        """Whether an unsure read shows that the advice on screen is for different tags.
+
+        A dusty read of the same screen still has its confident buttons matching the advice.
+        """
+        if self._answer_up is None:
+            return False
+        threshold = self.config.detection.min_confidence
+        confident = [
+            (i, d.tag) for i, d in enumerate(result.detections) if d.confidence >= threshold
+        ]
+        if not confident or len(result.detections) != len(self._answer_up):
+            return True
+        return any(self._answer_up[i] != tag for i, tag in confident)
 
     def _cursor_in_the_way(self, frame: Any, result: ScanResult) -> bool:
         """An unreliable read of a found recruitment screen with the cursor over a tag button."""
@@ -336,11 +387,11 @@ class RecruitApp:
         if self.failures_dir is None:
             return
         try:
-            import cv2
+            from .vision.images import write_image
 
             self.failures_dir.mkdir(parents=True, exist_ok=True)
             stem = self.failures_dir / time.strftime("scan-%Y%m%d-%H%M%S")
-            cv2.imwrite(str(stem.with_suffix(".png")), frame)
+            write_image(stem.with_suffix(".png"), frame)
             stem.with_suffix(".txt").write_text(
                 f"frame {getattr(frame, 'shape', '?')}\n"
                 + "\n".join(f"{d.tag!r} {d.confidence:.2f} box={d.box}" for d in result.detections),

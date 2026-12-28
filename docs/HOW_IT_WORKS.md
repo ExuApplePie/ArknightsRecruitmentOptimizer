@@ -54,7 +54,7 @@ times a second so a reopened screen is noticed quickly. Idle cost is a few perce
 
 ## Privacy
 
-Screenshots are processed in memory and not written to disk, with two exceptions:
+Screenshots are processed in memory and not written to disk, with three exceptions:
 
 - A manual scan that finds the recruitment screen but cannot read it reliably saves the full
   screenshot and a text file to `%APPDATA%\ark-recruit\failures\`. It may show your account
@@ -62,8 +62,10 @@ Screenshots are processed in memory and not written to disk, with two exceptions
 - If the bundled in-process OCR is unavailable and the command-line fallback is used, the button
   crop is passed to Tesseract through a short-lived temporary file, deleted afterwards.
   `ark-recruit doctor` shows which backend is active.
+- With the experimental `collect_tag_samples` setting on (off by default), pictures of single tag
+  buttons are saved, in watch mode too (see below).
 
-Watch mode never saves screenshots.
+Watch mode never saves full screenshots.
 
 ## Collecting pictures of new tags (experimental)
 

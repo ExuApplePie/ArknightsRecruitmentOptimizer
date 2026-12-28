@@ -50,6 +50,14 @@ def test_collected_files_alone_can_read_text(tmp_path: Path) -> None:
     assert "efender" in module.verify(tmp_path / "bundle")
 
 
+def test_bundle_reads_text_from_a_non_ascii_folder(tmp_path: Path) -> None:
+    """The exe unpacks under the user's profile, whose name may not be ASCII."""
+    source = installed_tesseract()
+    module = collector()
+    module.collect(tmp_path / "Ünïcode-ユーザー" / "tesseract", source)
+    assert "efender" in module.verify(tmp_path / "Ünïcode-ユーザー" / "tesseract")
+
+
 def test_bundle_is_much_smaller_than_the_full_install(tmp_path: Path) -> None:
     source = installed_tesseract()
     copied = collector().collect(tmp_path / "bundle", source)

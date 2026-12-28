@@ -35,9 +35,6 @@ class RecruitPool:
     operators: tuple[Operator, ...]
     max_minutes: int = 540
 
-    def operator_names(self) -> list[str]:
-        return [op.name for op in self.operators]
-
 
 @dataclass(frozen=True, slots=True)
 class ComboResult:
@@ -101,4 +98,4 @@ class OverlayRow:
 
     heading: str  # e.g. "Top Operator + Defender"
     detail: str  # e.g. "Hoshiguma, Saria"
-    kind: str  # "star-6" .. "star-4", "robot", "info", "warning"
+    kind: str  # "star-<n>", "robot", "info", "warning" or "seen"

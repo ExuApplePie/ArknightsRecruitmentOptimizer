@@ -93,10 +93,6 @@ Idle polling with nothing on screen (about 6 checks a second) measured 2.1% of o
 (capture and comparison only). An earlier run at four checks a second, with a lot of desktop
 activity causing reads, measured 5.4%.
 
-Measured here, 12 s of checking at 1440p with ordinary desktop activity on screen: 98 checks,
-CPU 5.4% of one core, slowest check 20 ms. A completely still screen costs less than that. The
-12 reads in that run came from the desktop itself changing, not from the loop.
-
 ## Regression tests
 
 * `test_reading_a_frame_fits_the_latency_budget` fails if reading a frame takes 100 ms or more

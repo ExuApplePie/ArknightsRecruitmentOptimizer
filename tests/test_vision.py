@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 import pytest
 
-from arknights_recruit.vision.classify import TemplateBank, canonical, normalize_button
+from arknights_recruit.vision.classify import Reading, TemplateBank, canonical, normalize_button
 from arknights_recruit.vision.grid import find_tag_grid
 from arknights_recruit.vision.reader import ScreenTagReader
 
@@ -223,13 +223,13 @@ def test_solving_and_building_rows_is_negligible(pool) -> None:  # type: ignore[
 # --- finding Tesseract (a packaged exe cannot assume where it is installed) ------------------
 
 
-def test_locate_needs_both_the_library_and_the_language_data(tmp_path) -> None:  # type: ignore[no-untyped-def]
+def test_locate_needs_both_the_library_and_the_language_data(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     from arknights_recruit.vision import tesseract_api
 
+    # Search only the given folder, so a Tesseract installed on this machine is not found.
+    monkeypatch.setattr(tesseract_api, "candidate_dirs", lambda extra=(): list(extra))
     (tmp_path / "libtesseract-5.dll").write_bytes(b"")
-    assert tesseract_api.locate([tmp_path]) is None or tesseract_api.locate([tmp_path])[1] != (
-        tmp_path / "tessdata"
-    )  # no eng.traineddata yet, so this folder must not be chosen
+    assert tesseract_api.locate([tmp_path]) is None  # no eng.traineddata yet
     (tmp_path / "tessdata").mkdir()
     (tmp_path / "tessdata" / "eng.traineddata").write_bytes(b"")
     found = tesseract_api.locate([tmp_path])
@@ -465,8 +465,56 @@ def test_a_full_disk_does_not_stop_a_scan(tmp_path, monkeypatch) -> None:  # typ
 
     collector = samples.SampleCollector(tmp_path)
     crop = np.full((80, 260, 3), 40, np.uint8)
-    monkeypatch.setattr(samples.cv2, "imwrite", lambda path, image: False)
+
+    def fail(path: Path, image: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(samples, "write_image", fail)
     for _ in range(samples.PER_TAG + 1):
         assert collector.offer("Slow", 1.0, crop) is False
     monkeypatch.undo()
     assert collector.offer("Slow", 1.0, crop)  # failed saves did not use up the allowance
+
+
+def drawn_buttons(row_pitch: float) -> np.ndarray:
+    """A plain panel with a 3 x 2 lattice of button-sized boxes, rows `row_pitch` heights apart."""
+    frame = np.full((1080, 1920, 3), 200, np.uint8)
+    width, height = 200, 65
+    for row in range(2):
+        for column in range(3):
+            x, y = 600 + column * 240, 450 + int(row * row_pitch * height)
+            cv2.rectangle(frame, (x, y), (x + width, y + height), (50, 50, 50), -1)
+    return frame
+
+
+def test_grid_accepts_tag_row_spacing_and_rejects_wider_spacing() -> None:
+    """Rows about 1.5 heights apart are tags; about 3 apart are the time selector's arrows."""
+    assert find_tag_grid(drawn_buttons(1.53)) is not None
+    assert find_tag_grid(drawn_buttons(3.0)) is None
+
+
+class LooseMatchBank:
+    """A template bank whose best match is good (0.85) but not near-exact."""
+
+    tags: set[str] = set()
+
+    def classify(self, image: np.ndarray, min_similarity: float = 0.80) -> Reading:
+        return Reading("Guard" if min_similarity <= 0.85 else None, 0.7, "template")
+
+
+class SilentOcr:
+    available = True
+    parallel = False
+
+    def classify(self, crop: np.ndarray) -> Reading:
+        return Reading(None, 0.0, "ocr")
+
+
+@pytest.mark.parametrize(("ocr", "expected"), [(SilentOcr(), None), (None, "Guard")])
+def test_loose_template_match_counts_only_without_ocr(
+    ocr: SilentOcr | None, expected: str | None
+) -> None:
+    crop = np.full((65, 200), 50, np.uint8)
+    cv2.putText(crop, "Guard", (50, 45), cv2.FONT_HERSHEY_SIMPLEX, 1.0, 255, 2)
+    reader = ScreenTagReader(LooseMatchBank(), ocr)  # type: ignore[arg-type]
+    assert reader._read_button(crop).tag == expected

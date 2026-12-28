@@ -121,10 +121,11 @@ def highlights(
     robot_minutes = longest_minutes_with_rarity(pool, 1)
     if include_robot_one_star and robot_minutes is not None and robot_tag in available:
         for result in all_combos(pool, available, robot_minutes):
-            if robot_tag in result.tags and any(op.rarity == 1 for op in result.operators):
-                one_star = tuple(op for op in result.operators if op.rarity == 1)
-                if not one_star or result.tags in seen:
-                    continue
+            if (
+                robot_tag in result.tags
+                and result.tags not in seen
+                and any(op.rarity == 1 for op in result.operators)
+            ):
                 out.append(Highlight(result, "robot-1-star", (1, 0, len(result.tags))))
 
     if include_robot_one_star and robot_minutes is not None:

@@ -413,3 +413,61 @@ def test_a_failing_scan_replaces_the_scanning_card(
     assert overlay.shown[-1] == rows
     assert "capture failed" in caplog.text
     assert app.scan()[0].heading == "Scan failed"  # the lock was released
+
+
+class ChangingReader:
+    """Returns whatever `result` currently is; tests change it between looks."""
+
+    def __init__(self, result: ScanResult) -> None:
+        self.result = result
+
+    def read(self, frame: Any) -> ScanResult:
+        return self.result
+
+
+def read_of(tags: list[str], confidence: float = 0.95) -> ScanResult:
+    return ScanResult(detections(tags, confidence), screen_found=True)
+
+
+def watching_app(pool: RecruitPool) -> tuple[RecruitApp, FakeOverlay, ChangingReader]:
+    reader, overlay = ChangingReader(read_of(FIVE)), FakeOverlay()
+    app = RecruitApp(pool, Config(), FakeSource(), reader, overlay, retries=0)
+    assert app.auto_tick() == "shown"
+    return app, overlay, reader
+
+
+def test_watch_redraws_its_answer_after_a_manual_scan_showed_something_else(
+    pool: RecruitPool,
+) -> None:
+    app, overlay, reader = watching_app(pool)
+    answer = overlay.shown[-1]
+    reader.result = read_of(FIVE, 0.1)
+    app.scan()
+    assert overlay.shown[-1] != answer
+    reader.result = read_of(FIVE)
+    assert app.auto_tick() == "shown"
+    assert overlay.shown[-1] == answer
+
+
+def test_watch_drops_old_advice_when_new_tags_will_not_read(pool: RecruitPool) -> None:
+    app, overlay, reader = watching_app(pool)
+    shown = len(overlay.shown)
+    new_tags = ["Guard", "Sniper", "Melee", "DPS", "AoE"]
+    half_read = detections(new_tags[:2]) + detections(new_tags[2:], 0.1)
+    reader.result = ScanResult(half_read, screen_found=True)
+    assert [app.auto_tick(), app.auto_tick()] == ["unsure", "unsure"]
+    assert len(overlay.shown) == shown  # a momentary bad read changes nothing
+    app.auto_tick()
+    assert overlay.shown[-1][0].heading == "Could not read the tags reliably"
+    reader.result = read_of(FIVE)
+    assert app.auto_tick() == "shown"  # the earlier screen coming back is drawn again
+
+
+def test_watch_keeps_its_answer_through_dusty_reads_of_the_same_screen(pool: RecruitPool) -> None:
+    app, overlay, reader = watching_app(pool)
+    shown = len(overlay.shown)
+    dusty = detections(FIVE[:4]) + detections(["?"], 0.0)
+    reader.result = ScanResult(dusty, screen_found=True)
+    for _ in range(6):
+        assert app.auto_tick() == "unsure"
+    assert len(overlay.shown) == shown

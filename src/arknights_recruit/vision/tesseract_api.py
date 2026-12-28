@@ -24,6 +24,7 @@ from typing import Any
 log = logging.getLogger(__name__)
 
 PSM_SINGLE_LINE = 7
+OEM_DEFAULT = 3
 _DEFAULT_DIRS = (
     r"C:\Program Files\Tesseract-OCR",
     r"C:\Program Files (x86)\Tesseract-OCR",
@@ -82,11 +83,56 @@ class TesseractEngine:
         lib.TessBaseAPIDelete.argtypes = [ctypes.c_void_p]
         self._lock = threading.Lock()
         self._handle: int | None = lib.TessBaseAPICreate()
-        if lib.TessBaseAPIInit3(self._handle, str(tessdata).encode(), language.encode()) != 0:
+        if self._init(tessdata, language) != 0:
             self.close()
             raise RuntimeError(f"Tesseract could not load {language!r} data from {tessdata}")
         lib.TessBaseAPISetPageSegMode(self._handle, PSM_SINGLE_LINE)
         atexit.register(self.close)
+
+    def _init(self, tessdata: Path, language: str) -> int:
+        """Load the language data; returns 0 on success.
+
+        Tesseract cannot open a path with non-ASCII characters on Windows (the exe unpacks under
+        the user's profile), so Python reads the file and hands over the bytes. Versions before
+        5 have no call for that and are given the folder instead.
+        """
+        lib = self._lib
+        if not hasattr(lib, "TessBaseAPIInit5"):
+            return int(
+                lib.TessBaseAPIInit3(self._handle, str(tessdata).encode(), language.encode())
+            )
+        try:
+            data = (tessdata / f"{language}.traineddata").read_bytes()
+        except OSError:
+            return 1
+        lib.TessBaseAPIInit5.argtypes = [
+            ctypes.c_void_p,  # handle
+            ctypes.c_char_p,  # data
+            ctypes.c_int,  # data size
+            ctypes.c_char_p,  # language
+            ctypes.c_int,  # engine mode
+            ctypes.c_void_p,  # configs
+            ctypes.c_int,
+            ctypes.c_void_p,  # variable names
+            ctypes.c_void_p,  # variable values
+            ctypes.c_size_t,
+            ctypes.c_int,  # set only non-debug parameters
+        ]
+        return int(
+            lib.TessBaseAPIInit5(
+                self._handle,
+                data,
+                len(data),
+                language.encode(),
+                OEM_DEFAULT,
+                None,
+                0,
+                None,
+                None,
+                0,
+                0,
+            )
+        )
 
     def read_line(self, gray: Any) -> str:
         """Text of a single-line 8-bit grayscale image (dark text on white works best)."""

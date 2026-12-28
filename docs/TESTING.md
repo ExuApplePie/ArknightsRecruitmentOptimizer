@@ -1,6 +1,6 @@
 # Test suite: what is covered, why, and what is not
 
-306 test cases in 10 files (`pytest` counts each parametrised value as a case). Run them with
+331 test cases in 12 files (`pytest` counts each parametrised value as a case). Run them with
 
 ```
 pip install -e ".[dev,ocr]"
@@ -14,7 +14,8 @@ case runs. Everything runs offline: game data is a small synthetic copy (`tests/
 ## Coverage matrix
 
 Measured on 2026-12-23 on Windows with Tesseract installed: 302 passed, none skipped, 79% overall
-(line and branch coverage, including `scripts/`).
+(line and branch coverage, including `scripts/`). `test_windows.py` was added after that
+measurement, so the rows it touches say "not re-measured".
 
 ✅ tested · 🟡 partly tested · ❌ no automated test · – does not apply. "Real data" means real
 screenshots, the bundled pool or a real Tesseract install.
@@ -34,11 +35,12 @@ screenshots, the bundled pool or a real Tesseract install.
 | Command line (`cli.py`) | 95% | ✅ | ✅ | 🟡 |
 | `scan IMAGE` (`runtime.py`) | 46% (whole file) | ✅ | ✅ | ✅ |
 | Hotkey parsing, overlay placement (`hotkeys.py`, `geometry.py`) | 80–95% | ✅ | ✅ | – |
-| Live startup (`run_live` in `runtime.py`) | 0% | ❌ by hand | ❌ | ❌ |
-| Hotkey registration and presses (`hotkeys.py`) | 0% | ❌ by hand | ❌ | ❌ |
-| Overlay window (`overlay/tk_overlay.py`) | 25%* | ❌ by hand | ❌ | ❌ |
-| Window search and cursor (`winapi.py`) | 39%* | ❌ by hand | ❌ | ❌ |
-| Screen capture (`capture.py`) | 0% | ❌ by hand | ❌ | ❌ |
+| Live startup (`run_live` in `runtime.py`) | not re-measured | 🟡 hotkey wiring | ❌ | ❌ fakes only |
+| Hotkey registration and presses (`hotkeys.py`) | not re-measured | ✅ posted message | 🟡 unknown id only | 🟡 no real key press |
+| Overlay drawing (`overlay/tk_overlay.py`) | 25%* | ❌ by hand | ❌ | ❌ |
+| Overlay window styles (`winapi.py`) | not re-measured | 🟡 click-through flags | ❌ | ✅ real window |
+| Window search and cursor (`winapi.py`) | not re-measured | ❌ by hand | ❌ | ❌ |
+| Screen capture (`capture.py`) | not re-measured | 🟡 colour order, size | 🟡 no window | ❌ fake pixels |
 
 \* Only definitions that run on import; no behaviour is tested. "By hand" means the maintainer
 checks the live app against the game instead.
@@ -57,28 +59,34 @@ important, break the code on purpose and check that the test fails.
 
 | File | Cases | What it protects |
 |---|---:|---|
-| `test_vision.py` | 98 | Finding and reading the tag buttons; OCR and latency |
-| `test_config.py` | 28 | Settings file, validation, and editing settings from the command line |
+| `test_vision.py` | 101 | Finding and reading the tag buttons; OCR and latency |
+| `test_config.py` | 32 | Settings file, validation, and editing settings from the command line |
 | `test_untrusted_data.py` | 37 | Treating downloaded game data as hostile |
-| `test_rows_and_app.py` | 28 | The scan cycle: reading, retrying, solving, what the overlay is told |
+| `test_rows_and_app.py` | 31 | The scan cycle: reading, retrying, solving, what the overlay is told |
 | `test_watch.py` | 26 | Watch mode: the change detector and the loop around the mouse cursor |
 | `test_hotkeys_geometry.py` | 23 | Hotkey parsing and overlay placement maths |
 | `test_build_pool.py` | 16 | Turning game tables into the recruitment pool |
-| `test_solver.py` | 18 | Which operators a tag combination can produce |
-| `test_cli.py` | 24 | The command line as a user runs it |
-| `test_packaging.py` | 8 | Bundling Tesseract into the exe, and `doctor` |
+| `test_solver.py` | 19 | Which operators a tag combination can produce |
+| `test_cli.py` | 25 | The command line as a user runs it |
+| `test_images_and_workflows.py` | 5 | Images on non-ASCII paths, and the data-refresh workflow's file guard |
+| `test_packaging.py` | 9 | Bundling Tesseract into the exe, and `doctor` |
+| `test_windows.py` | 7 | Hotkey messages, capture colours, click-through, hotkey wiring (Windows only) |
 
 Three kinds of evidence are used, in this order of preference: **real screenshots** (for what
 the screen really looks like), **the bundled real pool** (for game rules that must stay true after
 a data refresh), and **small synthetic data** (so each rule is tested in isolation and fast).
 
-## `test_vision.py`: reading the screen (98)
+## `test_vision.py`: reading the screen (101)
 
 Real screenshots live in `tests/fixtures/` with their labels in `manifest.json`: four different
 tag sets at 1080p and at 1440p, plus the recruitment menu (a screen that must *not* be read).
 
 * **`test_grid_finds_five_tag_buttons` (8, one per screenshot).** The five tag buttons are found
   by shape, and exactly one slot is empty. Everything else depends on this.
+* **`test_grid_accepts_tag_row_spacing_and_rejects_wider_spacing`.** Drawn buttons at tag spacing
+  are found; the same buttons about three heights apart (the time selector's arrows) are not.
+* **`test_loose_template_match_counts_only_without_ocr` (2).** A merely good image match is
+  ignored when OCR is available and used when it is not.
 * **`test_menu_screen_is_not_the_recruit_screen` (2).** The menu screen must report "not the
   recruitment screen" rather than invent tags; this is what stops false overlays.
 * **`test_grid_layout_is_resolution_independent`.** Button boxes agree between 1080p and 1440p
@@ -127,7 +135,7 @@ of the tag and the tag has no template, no more than three per tag and size, the
 restart, and a reader without a collector writes nothing. The reader test removes the Guard and
 Sniper templates because every tag in the fixtures already has one.
 
-## `test_rows_and_app.py`: the scan cycle (28)
+## `test_rows_and_app.py`: the scan cycle (31)
 
 Uses fake sources, readers and overlays, so the whole cycle runs without a game or a display.
 
@@ -154,7 +162,7 @@ Uses fake sources, readers and overlays, so the whole cycle runs without a game 
 * **Saved failures (1).** An unreadable scan writes a PNG and a text file for later study.
 * **Other (2).** Toggle/shutdown reach the overlay; `Elemental` is in the fixed list.
 
-## `test_config.py`: settings (28)
+## `test_config.py`: settings (32)
 
 * **Defaults and overrides (3).** The shipped default file parses to the defaults, so the two
   cannot drift apart.
@@ -199,9 +207,9 @@ never defined all fail loudly; the content fingerprint is stable and changes whe
 windows change; missing fields and odd values are refused; the pool round-trips through JSON; an unknown schema is rejected; and the real
 bundled pool satisfies the structural game rules (all Top Operators are 6★, and so on).
 
-## `test_solver.py`: recruitment rules (18)
+## `test_solver.py`: recruitment rules (19)
 
-All tags must match; Top Operator guarantees 6★ only at the maximum time; Senior Operator
+A combination guaranteeing exactly 4★ is highlighted and one that can give 3★ is not. All tags must match; Top Operator guarantees 6★ only at the maximum time; Senior Operator
 guarantees 5★; 6★ never appear without Top Operator; duration limits the rarity window (and an
 out-of-range time is rejected); tags that narrow the result are kept and redundant ones dropped;
 highlights show guaranteed 4★+ and robot 1★ and can hide robots; unknown tags do not crash; and
@@ -237,7 +245,7 @@ move at most 0.5% of the signature blocks, a different set of tags at least 0.7%
 is thin, which is why a false alarm only costs a re-read and a missed change is caught by the
 5-second heartbeat. Not tested: the live capture of the strip and the hotkey (Windows only).
 
-## `test_packaging.py`: the bundled Tesseract and `doctor` (8)
+## `test_packaging.py`: the bundled Tesseract and `doctor` (9)
 
 These skip when Tesseract is not installed (and the collector tests also need `pefile`).
 
@@ -246,6 +254,8 @@ These skip when Tesseract is not installed (and the collector tests also need `p
 * **`test_collected_files_alone_can_read_text`.** The collected folder, on its own, starts the
   engine and reads rendered text. A missing DLL would fail here and in the build, not on a
   player's PC.
+* **`test_bundle_reads_text_from_a_non_ascii_folder`.** The same bundle works from a folder named
+  with non-English characters, as under some Windows user names.
 * **`test_bundle_is_much_smaller_than_the_full_install`.** Under half the size of the install
   (about 30 MB of 69 MB), which is why bundling is acceptable.
 * **`test_collect_fails_loudly_when_language_data_is_missing`.** No silent half-bundle.
@@ -254,7 +264,15 @@ These skip when Tesseract is not installed (and the collector tests also need `p
 * **`test_doctor_passes_with_the_fast_engine`, `test_doctor_exits_nonzero_when_ocr_is_missing`.**
   `doctor` is the CI smoke test's check, so it must succeed with the engine and exit 1 without.
 
-## `test_hotkeys_geometry.py` (23) and `test_cli.py` (24)
+## `test_windows.py`: the Windows layers (7)
+
+Skipped on other systems. A posted `WM_HOTKEY` message runs only the matching callback; captured
+pixels stay in blue-green-red order and a missing window gives nothing; a real window gets the
+click-through, no-focus styles; and `run_live` wires each of the four hotkeys to its own action.
+Not covered: a physical key press, a real screen grab, and whether a click actually reaches the
+game.
+
+## `test_hotkeys_geometry.py` (23) and `test_cli.py` (25)
 
 Hotkey parsing (modifiers, function keys, punctuation, word names), the single-key flag, eight
 malformed hotkeys; overlay corner placement, clamping when the window is bigger than the area,
@@ -268,11 +286,10 @@ download, including exit code 3, which the weekly refresh workflow depends on.
 
 Ordered roughly by how likely they are to matter.
 
-1. **The Windows layers have no automated test** and are checked by hand. Real screen capture (`capture.py`,
-   `winapi.py`), global hotkey registration, the Tk overlay window and `run_live` are never
-   executed by the suite. The `windows` and `network` pytest markers are declared but no test uses
-   them. The overlay *drawing* was checked by rendering it to an image by hand, not by a test.
-   The cursor position code (`cursor_pos`, `cursor_position`) is only exercised through fakes.
+1. **The Windows layers are only partly tested** (`test_windows.py`). Real screen capture, a real
+   key press, window search, the cursor position and the overlay's drawing are still checked by
+   hand. The `network` pytest marker is declared but no test uses it. The overlay *drawing* was
+   checked by rendering it to an image by hand, not by a test.
 2. **Only 8 real screenshots, 4 distinct tag sets.** Live play produced 37 more saved scans
    (analysed by hand: 36 read correctly; the other was the cursor on a button) but they are not
    in the test fixtures because they show the player's account name and are large. The dust
@@ -299,7 +316,7 @@ Ordered roughly by how likely they are to matter.
    the limit of two retries are not asserted, and nothing proves a retried frame actually has
    different dust.
 8. **First-run and packaging paths.** Creating the settings file on first run (`run_live`) is
-   untested. The bundled-Tesseract exe is checked
+   run by a test but not checked. The bundled-Tesseract exe is checked
    by the build's smoke test (`doctor`, `scan`, `config set`, run with the runner's own Tesseract
    uninstalled) rather than by pytest, and that workflow has so far been exercised only by a
    local build, not on GitHub's runners. The exe does not run the live overlay in that test.
@@ -313,12 +330,3 @@ Ordered roughly by how likely they are to matter.
     and a selected tag is blue, so with two selected a scan says "Recruitment screen not found".
     Seen with simulated blue only: confirm it with a real screenshot, then add that to the
     fixtures. Watch mode keeps the answer that is already up.
-
-## Small things worth tidying
-
-* `test_defaults_are_valid` contains a dead `if False else` branch left over from an earlier
-  version; it still tests what it should.
-* `test_narrowing_tags_are_kept` has a stale comment about which tag narrows the result.
-* `test_locate_needs_both_the_library_and_the_language_data` has a convoluted first assertion
-  because a real Tesseract install on the test machine is also found; isolating the search path
-  would make it simpler.

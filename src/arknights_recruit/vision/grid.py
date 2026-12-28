@@ -152,11 +152,11 @@ def find_tag_grid(frame: Any) -> TagGrid | None:
     small = cv2.resize(
         frame, (max(int(width * scale), 1), WORK_HEIGHT), interpolation=cv2.INTER_AREA
     )
-    fitted = _fit_lattice(_dark_boxes(small))
+    dark = _dark_boxes(small)
+    fitted = _fit_lattice(dark)
     if fitted is None:
         return None
     col_x, row_y, w, h, anchors = fitted
-    dark = _dark_boxes(small)
 
     cells: list[GridCell] = []
     for r, ry in enumerate(row_y):

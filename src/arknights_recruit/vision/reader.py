@@ -68,8 +68,8 @@ class ScreenTagReader:
             x, y, w, h = cell.box
             crops.append((cell, frame[max(y, 0) : y + h, max(x, 0) : x + w]))
         if self.ocr is not None and self.ocr.parallel:
-            with ThreadPoolExecutor(max_workers=max(len(crops), 1)) as pool:
-                readings = list(pool.map(lambda item: self._read_button(item[1]), crops))
+            with ThreadPoolExecutor(max_workers=max(len(crops), 1)) as executor:
+                readings = list(executor.map(lambda item: self._read_button(item[1]), crops))
         else:  # in-process OCR takes ~4 ms per button; threads would only add overhead
             readings = [self._read_button(crop) for _, crop in crops]
         detections: list[TagDetection] = []

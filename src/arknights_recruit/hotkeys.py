@@ -56,7 +56,7 @@ class Hotkey:
 def parse_hotkey(text: str) -> Hotkey:
     """Parse ``"ctrl+alt+r"`` into modifier flags and a virtual-key code."""
     parts = [p.strip().casefold() for p in text.split("+")]
-    if not parts or any(p == "" for p in parts):
+    if any(p == "" for p in parts):
         raise ValueError(f"Empty part in hotkey {text!r}")
     modifiers = 0
     key: str | None = None

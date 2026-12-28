@@ -10,15 +10,12 @@ from arknights_recruit.config import (
     ConfigError,
     load_config,
     parse_config,
+    set_setting,
 )
 
 
 def test_defaults_are_valid() -> None:
-    cfg = (
-        load_config(Path("/nonexistent/but/default/path/is/fine/config.toml"))
-        if False
-        else Config()
-    )
+    cfg = Config()
     assert cfg.solver.minutes == 540
     assert cfg.hotkeys.scan == "ctrl+alt+r"
 
@@ -142,3 +139,17 @@ def test_config_set_command_edits_the_file(tmp_path, capsys) -> None:  # type: i
     assert load_config(path).hotkeys.scan == "ctrl+shift+s"
     assert main(["--config", str(path), "config", "set", "hotkeys.scan", "ctrl+alt+"]) == 1
     assert load_config(path).hotkeys.scan == "ctrl+shift+s"  # a bad value never reaches the file
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("hotkeys.scna", "ctrl+alt+x"),
+        ("hotkey.scan", "ctrl+alt+x"),
+        ("window.title_regex", "("),
+        ("hotkeys.quit", "alt+ctrl+r"),  # the scan hotkey with its modifiers reordered
+    ],
+)
+def test_config_set_refuses_settings_that_would_not_work(key: str, value: str) -> None:
+    with pytest.raises(ConfigError):
+        set_setting(DEFAULT_CONFIG_TEXT, key, value)

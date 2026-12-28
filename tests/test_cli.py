@@ -237,3 +237,10 @@ def test_scan_of_another_screen_or_a_missing_file_fails_clearly(
     assert "does not look like" in capsys.readouterr().out
     assert main(["scan", str(tmp_path / "nope.png")]) == EXIT_ERROR
     assert "Could not read an image" in capsys.readouterr().err
+
+
+def test_solve_rejects_zero_minutes_instead_of_using_the_default(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["solve", "--minutes", "0", "Robot"]) == EXIT_ERROR
+    assert "minutes must be between" in capsys.readouterr().err

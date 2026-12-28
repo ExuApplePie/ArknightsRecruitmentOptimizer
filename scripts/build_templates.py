@@ -2,8 +2,8 @@
 
     python scripts/build_templates.py
 
-Reads tests/fixtures/manifest.json (screenshot -> tags in reading order) and keeps one
-averaged template per tag and resolution. Add a screenshot and its labels to the manifest to
+Reads tests/fixtures/manifest.json (screenshot -> tags in reading order) and keeps, per tag,
+the first picture of each distinct text width. Add a screenshot and its labels to the manifest to
 teach the reader a new tag or a new theme.
 """
 
@@ -18,6 +18,7 @@ import numpy as np
 
 from arknights_recruit.vision.classify import TemplateBank, normalize_button
 from arknights_recruit.vision.grid import find_tag_grid
+from arknights_recruit.vision.images import read_image
 
 FIXTURES = Path(__file__).resolve().parent.parent / "tests" / "fixtures"
 
@@ -35,17 +36,18 @@ def main() -> None:
     for name, info in manifest.items():
         if not info["tags"]:
             continue
-        grid = find_tag_grid(cv2.imread(str(FIXTURES / name)))
+        frame = cv2.imread(str(FIXTURES / name))
+        grid = find_tag_grid(frame)
         assert grid is not None, name
         for cell, tag in zip(grid.buttons, info["tags"], strict=True):
             x, y, w, h = cell.box
-            image = normalize_button(cv2.imread(str(FIXTURES / name))[y : y + h, x : x + w])
+            image = normalize_button(frame[y : y + h, x : x + w])
             assert image is not None, (name, tag)
             bank.setdefault(tag, []).append(image)
     if args.samples is not None:
         for folder in sorted(p for p in args.samples.iterdir() if p.is_dir()):
             for picture in sorted(folder.glob("*.png")):
-                image = normalize_button(cv2.imread(str(picture)))
+                image = normalize_button(read_image(picture))
                 if image is None:
                     print(f"skipped {picture}: no readable text")
                     continue

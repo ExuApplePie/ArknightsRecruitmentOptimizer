@@ -4,7 +4,8 @@ Image templates exist for only some tags. With ``[detection] collect_tag_samples
 confidently read button whose tag has no template is saved as a small PNG, one folder per tag,
 so the missing templates can be built from real screenshots later
 (``python scripts/build_templates.py --samples <folder>``). Only the button crop is saved, never
-the whole screen, and never more than ``PER_TAG`` pictures of a tag.
+the whole screen, and never more than ``PER_TAG`` pictures of a tag at each
+image height.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-import cv2
+from .images import write_image
 
 log = logging.getLogger(__name__)
 
@@ -47,8 +48,7 @@ class SampleCollector:
         try:
             directory.mkdir(parents=True, exist_ok=True)
             path = directory / f"{height}p-{time.strftime('%Y%m%d-%H%M%S')}-{self._counts[key]}.png"
-            if not cv2.imwrite(str(path), crop):
-                raise OSError("imwrite failed")
+            write_image(path, crop)
         except OSError:
             log.warning("Could not save a sample of %s", tag, exc_info=True)
             with self._lock:

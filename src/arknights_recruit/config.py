@@ -114,7 +114,21 @@ def _section(cls: type[Any], raw: dict[str, Any], name: str) -> Any:
     return replace(default, **kwargs)
 
 
+SECTIONS: dict[str, type[Any]] = {
+    "window": WindowConfig,
+    "hotkeys": HotkeyConfig,
+    "overlay": OverlayConfig,
+    "solver": SolverConfig,
+    "detection": DetectionConfig,
+    "logging": LoggingConfig,
+}
+
+
 def _validate(cfg: Config) -> Config:
+    try:
+        re.compile(cfg.window.title_regex)
+    except re.error as exc:
+        raise ConfigError(f"[window] title_regex is not a valid pattern: {exc}") from exc
     if cfg.overlay.corner not in CORNERS:
         raise ConfigError(f"[overlay] corner must be one of {CORNERS}")
     if not 0.2 <= cfg.overlay.opacity <= 1.0:
@@ -137,13 +151,15 @@ def _validate(cfg: Config) -> Config:
         cfg.hotkeys.toggle_watch,
         cfg.hotkeys.quit,
     ]
-    if len({h.lower() for h in hotkeys}) != len(hotkeys):
-        raise ConfigError("[hotkeys] each action needs a different key combination")
+    used: set[tuple[int, int]] = set()
     for combo in hotkeys:
         try:
             parsed = parse_hotkey(combo)
         except ValueError as exc:
             raise ConfigError(f"[hotkeys] {exc}") from exc
+        if (parsed.modifiers, parsed.vk) in used:
+            raise ConfigError("[hotkeys] each action needs a different key combination")
+        used.add((parsed.modifiers, parsed.vk))
         if parsed.is_single_key:
             log.warning(
                 "Hotkey %r is a single key and will fire while you type in any app; "
@@ -158,21 +174,12 @@ def parse_config(text: str) -> Config:
         raw = tomllib.loads(text)
     except tomllib.TOMLDecodeError as exc:
         raise ConfigError(f"Config file is not valid TOML: {exc}") from exc
-    sections = {f.name: f.type for f in fields(Config)}
     for key in raw:
-        if key not in sections:
+        if key not in SECTIONS:
             log.warning("Ignoring unknown config section [%s]", key)
-    classes = {
-        "window": WindowConfig,
-        "hotkeys": HotkeyConfig,
-        "overlay": OverlayConfig,
-        "solver": SolverConfig,
-        "detection": DetectionConfig,
-        "logging": LoggingConfig,
-    }
     built = {
         name: _section(cls, raw.get(name, {}), name)
-        for name, cls in classes.items()
+        for name, cls in SECTIONS.items()
         if isinstance(raw.get(name, {}), dict)
     }
     return _validate(Config(**built))
@@ -211,6 +218,8 @@ def set_setting(text: str, dotted_key: str, value: str) -> str:
     section, _, key = dotted_key.partition(".")
     if not section or not key:
         raise ConfigError("Name a setting as section.key, for example hotkeys.scan")
+    if section not in SECTIONS or key not in {f.name for f in fields(SECTIONS[section])}:
+        raise ConfigError(f"There is no setting called {dotted_key}")
     try:
         literal = tomllib.loads(f"v = {value}")["v"]
         rendered = value if not isinstance(literal, str) else json.dumps(literal)
@@ -235,7 +244,7 @@ def set_setting(text: str, dotted_key: str, value: str) -> str:
             comment = re.search(r"\s+#.*$", lines[hit])  # keep a trailing comment
             lines[hit] = line + (comment.group(0) if comment else "")
     updated = "\n".join(lines) + "\n"
-    parse_config(updated)  # raises ConfigError for unknown keys' bad values, bad hotkeys, etc.
+    parse_config(updated)  # bad values raise ConfigError
     return updated
 
 

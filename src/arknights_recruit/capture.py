@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
-import threading
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import numpy as np
@@ -28,7 +28,10 @@ class WindowCapture:
         self._last_title = ""
         self._cursor: tuple[int, int] | None = None
         self._hwnd = 0  # the window found last time, so watch checks need not search again
-        self._local = threading.local()  # one mss object per thread (its handles are per thread)
+        # Every grab runs on this one thread with one mss object. Scans and watch mode start new
+        # threads, and an mss object per thread leaked its bitmap and handles on every scan.
+        self._grabber = ThreadPoolExecutor(max_workers=1, thread_name_prefix="capture")
+        self._mss: Any = None
 
     def window_rect(self) -> Rect | None:
         info = winapi.find_window(self._pattern)
@@ -39,13 +42,13 @@ class WindowCapture:
         return self._cursor
 
     def _screen(self) -> Any:
-        screen = getattr(self._local, "screen", None)
-        if screen is None:
+        """The mss object; only ever called on the grabber thread."""
+        if self._mss is None:
             import mss
 
-            screen = getattr(mss, "MSS", None) or mss.mss  # `mss.mss` is the older name
-            screen = self._local.screen = screen()
-        return screen
+            factory = getattr(mss, "MSS", None) or mss.mss  # `mss.mss` is the older name
+            self._mss = factory()
+        return self._mss
 
     def _window(self, *, search: bool) -> winapi.WindowInfo | None:
         """The game window. With `search` False a still-valid remembered window is reused,
@@ -62,8 +65,13 @@ class WindowCapture:
         return info
 
     def _grab_region(self, left: int, top: int, width: int, height: int) -> Any:
-        shot = self._screen().grab({"left": left, "top": top, "width": width, "height": height})
-        return np.ascontiguousarray(np.asarray(shot)[:, :, :3])  # BGRA -> BGR
+        region = {"left": left, "top": top, "width": width, "height": height}
+
+        def grab() -> Any:
+            shot = self._screen().grab(region)
+            return np.ascontiguousarray(np.asarray(shot)[:, :, :3])  # BGRA -> BGR
+
+        return self._grabber.submit(grab).result()
 
     def grab(self) -> Any | None:
         info = self._window(search=True)

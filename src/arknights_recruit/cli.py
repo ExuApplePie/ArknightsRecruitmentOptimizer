@@ -138,7 +138,7 @@ def _cmd_solve(args: argparse.Namespace) -> int:
     tags = resolve_tags(pool, args.tags)
     if len(tags) > 5:
         raise ValueError("A recruitment slot has at most 5 tags.")
-    minutes = args.minutes or cfg.solver.minutes
+    minutes = cfg.solver.minutes if args.minutes is None else args.minutes
     _print_solution(
         pool, tags, minutes, args.all, cfg.solver.min_guaranteed_stars, cfg.solver.robot_one_star
     )
