@@ -1,6 +1,6 @@
 # Test suite: what is covered, why, and what is not
 
-331 test cases in 12 files (`pytest` counts each parametrised value as a case). Run them with
+335 test cases in 12 files (`pytest` counts each parametrised value as a case). Run them with
 
 ```
 pip install -e ".[dev,ocr]"
@@ -62,7 +62,7 @@ important, break the code on purpose and check that the test fails.
 | `test_vision.py` | 101 | Finding and reading the tag buttons; OCR and latency |
 | `test_config.py` | 32 | Settings file, validation, and editing settings from the command line |
 | `test_untrusted_data.py` | 37 | Treating downloaded game data as hostile |
-| `test_rows_and_app.py` | 31 | The scan cycle: reading, retrying, solving, what the overlay is told |
+| `test_rows_and_app.py` | 35 | The scan cycle: reading, retrying, solving, what the overlay is told |
 | `test_watch.py` | 26 | Watch mode: the change detector and the loop around the mouse cursor |
 | `test_hotkeys_geometry.py` | 23 | Hotkey parsing and overlay placement maths |
 | `test_build_pool.py` | 16 | Turning game tables into the recruitment pool |
@@ -135,7 +135,7 @@ of the tag and the tag has no template, no more than three per tag and size, the
 restart, and a reader without a collector writes nothing. The reader test removes the Guard and
 Sniper templates because every tag in the fixtures already has one.
 
-## `test_rows_and_app.py`: the scan cycle (31)
+## `test_rows_and_app.py`: the scan cycle (35)
 
 Uses fake sources, readers and overlays, so the whole cycle runs without a game or a display.
 

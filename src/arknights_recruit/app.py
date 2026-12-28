@@ -112,11 +112,13 @@ class RecruitApp:
             log.exception("Scan failed")
             rows = [OverlayRow("Scan failed", "Try again, or see the log", "warning")]
         done = time.perf_counter()
-        # This card replaces whatever watch mode drew, so it must draw its own answer again.
-        self._auto_shown_for, self._blocked_notice, self._unsure_reads = None, False, 0
-        self._answer_up = None
+        # This card replaces whatever watch mode drew. If it is an answer, watch mode leaves it be;
+        # after a warning it draws its own answer again.
+        answer = None
         if rows[0].kind != "warning" and result is not None and self._is_reliable(result):
-            self._answer_up = result.tags
+            answer = result.tags
+        self._answer_up = self._auto_shown_for = answer
+        self._blocked_notice, self._unsure_reads = False, 0
         self.overlay.show(rows)
         log.info(
             "Scan took %.0f ms (capture %.0f, read and solve %.0f)",
@@ -295,17 +297,14 @@ class RecruitApp:
     def _contradicts_answer(self, result: ScanResult) -> bool:
         """Whether an unsure read shows that the advice on screen is for different tags.
 
-        A dusty read of the same screen still has its confident buttons matching the advice.
+        Only a confidently read tag that is not part of the advice counts. Buttons that are
+        missed or unclear prove nothing: a tag the player has selected is often not found.
         """
-        if self._answer_up is None:
+        answer = self._answer_up
+        if answer is None:
             return False
         threshold = self.config.detection.min_confidence
-        confident = [
-            (i, d.tag) for i, d in enumerate(result.detections) if d.confidence >= threshold
-        ]
-        if not confident or len(result.detections) != len(self._answer_up):
-            return True
-        return any(self._answer_up[i] != tag for i, tag in confident)
+        return any(d.confidence >= threshold and d.tag not in answer for d in result.detections)
 
     def _cursor_in_the_way(self, frame: Any, result: ScanResult) -> bool:
         """An unreliable read of a found recruitment screen with the cursor over a tag button."""

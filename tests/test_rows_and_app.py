@@ -471,3 +471,27 @@ def test_watch_keeps_its_answer_through_dusty_reads_of_the_same_screen(pool: Rec
     for _ in range(6):
         assert app.auto_tick() == "unsure"
     assert len(overlay.shown) == shown
+
+
+@pytest.mark.parametrize(
+    "seen",
+    [detections(FIVE[:4]), detections(FIVE[1:]), detections(FIVE, 0.1)],
+    ids=["last-button-missed", "first-button-missed", "nothing-clear"],
+)
+def test_watch_keeps_its_answer_when_nothing_read_contradicts_it(
+    pool: RecruitPool, seen: tuple[TagDetection, ...]
+) -> None:
+    app, overlay, reader = watching_app(pool)
+    shown = len(overlay.shown)
+    reader.result = ScanResult(seen, screen_found=True)
+    for _ in range(6):
+        assert app.auto_tick() == "unsure"
+    assert len(overlay.shown) == shown
+
+
+def test_watch_does_not_redraw_the_answer_a_manual_scan_just_showed(pool: RecruitPool) -> None:
+    app, overlay, _ = watching_app(pool)
+    app.scan()
+    shown = len(overlay.shown)
+    assert app.auto_tick() == "same"
+    assert len(overlay.shown) == shown
