@@ -1,0 +1,2053 @@
+{
+ "schema_version": 1,
+ "fingerprint": "sha256:3329dbdbeca2122c681c97356491f69a30f57f61745a7326f32ab2842cf3c010",
+ "source": {
+  "repo": "ArknightsAssets/ArknightsGamedata",
+  "ref": "master",
+  "dir": "en/gamedata/excel"
+ },
+ "max_minutes": 540,
+ "tags": [
+  "AoE",
+  "Caster",
+  "Crowd-Control",
+  "DP-Recovery",
+  "DPS",
+  "Debuff",
+  "Defender",
+  "Defense",
+  "Elemental",
+  "Fast-Redeploy",
+  "Guard",
+  "Healing",
+  "Medic",
+  "Melee",
+  "Nuker",
+  "Ranged",
+  "Robot",
+  "Senior Operator",
+  "Shift",
+  "Slow",
+  "Sniper",
+  "Specialist",
+  "Starter",
+  "Summon",
+  "Support",
+  "Supporter",
+  "Survival",
+  "Top Operator",
+  "Vanguard"
+ ],
+ "unused_tags": [
+  "Female",
+  "Male"
+ ],
+ "special_tags": {
+  "Top Operator": 6,
+  "Senior Operator": 5
+ },
+ "rarity_by_time": {
+  "10": [
+   1,
+   4
+  ],
+  "20": [
+   1,
+   4
+  ],
+  "30": [
+   1,
+   4
+  ],
+  "40": [
+   1,
+   4
+  ],
+  "50": [
+   1,
+   4
+  ],
+  "60": [
+   1,
+   4
+  ],
+  "70": [
+   1,
+   4
+  ],
+  "80": [
+   1,
+   4
+  ],
+  "90": [
+   1,
+   4
+  ],
+  "100": [
+   1,
+   4
+  ],
+  "110": [
+   1,
+   4
+  ],
+  "120": [
+   1,
+   4
+  ],
+  "130": [
+   1,
+   4
+  ],
+  "140": [
+   1,
+   4
+  ],
+  "150": [
+   1,
+   4
+  ],
+  "160": [
+   1,
+   4
+  ],
+  "170": [
+   1,
+   4
+  ],
+  "180": [
+   1,
+   4
+  ],
+  "190": [
+   1,
+   4
+  ],
+  "200": [
+   1,
+   4
+  ],
+  "210": [
+   1,
+   4
+  ],
+  "220": [
+   1,
+   4
+  ],
+  "230": [
+   1,
+   4
+  ],
+  "240": [
+   2,
+   5
+  ],
+  "250": [
+   2,
+   5
+  ],
+  "260": [
+   2,
+   5
+  ],
+  "270": [
+   2,
+   5
+  ],
+  "280": [
+   2,
+   5
+  ],
+  "290": [
+   2,
+   5
+  ],
+  "300": [
+   2,
+   5
+  ],
+  "310": [
+   2,
+   5
+  ],
+  "320": [
+   2,
+   5
+  ],
+  "330": [
+   2,
+   5
+  ],
+  "340": [
+   2,
+   5
+  ],
+  "350": [
+   2,
+   5
+  ],
+  "360": [
+   2,
+   5
+  ],
+  "370": [
+   2,
+   5
+  ],
+  "380": [
+   2,
+   5
+  ],
+  "390": [
+   2,
+   5
+  ],
+  "400": [
+   2,
+   5
+  ],
+  "410": [
+   2,
+   5
+  ],
+  "420": [
+   2,
+   5
+  ],
+  "430": [
+   2,
+   5
+  ],
+  "440": [
+   2,
+   5
+  ],
+  "450": [
+   2,
+   5
+  ],
+  "460": [
+   3,
+   5
+  ],
+  "470": [
+   3,
+   5
+  ],
+  "480": [
+   3,
+   5
+  ],
+  "490": [
+   3,
+   5
+  ],
+  "500": [
+   3,
+   5
+  ],
+  "510": [
+   3,
+   5
+  ],
+  "520": [
+   3,
+   5
+  ],
+  "530": [
+   3,
+   5
+  ],
+  "540": [
+   3,
+   5
+  ]
+ },
+ "operators": [
+  {
+   "id": "char_225_haak",
+   "name": "Aak",
+   "rarity": 6,
+   "tags": [
+    "DPS",
+    "Ranged",
+    "Specialist",
+    "Support",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_332_archet",
+   "name": "Archetto",
+   "rarity": 6,
+   "tags": [
+    "DPS",
+    "Ranged",
+    "Sniper",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_222_bpipe",
+   "name": "Bagpipe",
+   "rarity": 6,
+   "tags": [
+    "DP-Recovery",
+    "DPS",
+    "Melee",
+    "Top Operator",
+    "Vanguard"
+   ]
+  },
+  {
+   "id": "char_017_huang",
+   "name": "Blaze",
+   "rarity": 6,
+   "tags": [
+    "DPS",
+    "Guard",
+    "Melee",
+    "Survival",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_423_blemsh",
+   "name": "Blemishine",
+   "rarity": 6,
+   "tags": [
+    "DPS",
+    "Defender",
+    "Defense",
+    "Healing",
+    "Melee",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_426_billro",
+   "name": "Carnelian",
+   "rarity": 6,
+   "tags": [
+    "AoE",
+    "Caster",
+    "Defense",
+    "Ranged",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_2013_cerber",
+   "name": "Ceobe",
+   "rarity": 6,
+   "tags": [
+    "Caster",
+    "Crowd-Control",
+    "DPS",
+    "Ranged",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_010_chen",
+   "name": "Ch'en",
+   "rarity": 6,
+   "tags": [
+    "DPS",
+    "Guard",
+    "Melee",
+    "Nuker",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_416_zumama",
+   "name": "Eunectes",
+   "rarity": 6,
+   "tags": [
+    "DPS",
+    "Defender",
+    "Defense",
+    "Melee",
+    "Survival",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_103_angel",
+   "name": "Exusiai",
+   "rarity": 6,
+   "tags": [
+    "DPS",
+    "Ranged",
+    "Sniper",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_188_helage",
+   "name": "Hellagur",
+   "rarity": 6,
+   "tags": [
+    "DPS",
+    "Guard",
+    "Melee",
+    "Survival",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_136_hsguma",
+   "name": "Hoshiguma",
+   "rarity": 6,
+   "tags": [
+    "DPS",
+    "Defender",
+    "Defense",
+    "Melee",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_134_ifrit",
+   "name": "Ifrit",
+   "rarity": 6,
+   "tags": [
+    "AoE",
+    "Caster",
+    "Debuff",
+    "Ranged",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_003_kalts",
+   "name": "Kal'tsit",
+   "rarity": 6,
+   "tags": [
+    "Healing",
+    "Medic",
+    "Ranged",
+    "Summon",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_248_mgllan",
+   "name": "Magallan",
+   "rarity": 6,
+   "tags": [
+    "DPS",
+    "Ranged",
+    "Slow",
+    "Support",
+    "Supporter",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_213_mostma",
+   "name": "Mostima",
+   "rarity": 6,
+   "tags": [
+    "AoE",
+    "Caster",
+    "Crowd-Control",
+    "Ranged",
+    "Support",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_264_f12yin",
+   "name": "Mountain",
+   "rarity": 6,
+   "tags": [
+    "DPS",
+    "Guard",
+    "Melee",
+    "Survival",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_311_mudrok",
+   "name": "Mudrock",
+   "rarity": 6,
+   "tags": [
+    "DPS",
+    "Defender",
+    "Defense",
+    "Melee",
+    "Survival",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_179_cgbird",
+   "name": "Nightingale",
+   "rarity": 6,
+   "tags": [
+    "Healing",
+    "Medic",
+    "Ranged",
+    "Support",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_485_pallas",
+   "name": "Pallas",
+   "rarity": 6,
+   "tags": [
+    "DPS",
+    "Guard",
+    "Melee",
+    "Support",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_472_pasngr",
+   "name": "Passenger",
+   "rarity": 6,
+   "tags": [
+    "Caster",
+    "DPS",
+    "Ranged",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_250_phatom",
+   "name": "Phantom",
+   "rarity": 6,
+   "tags": [
+    "Crowd-Control",
+    "DPS",
+    "Fast-Redeploy",
+    "Melee",
+    "Specialist",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_197_poca",
+   "name": "Rosa",
+   "rarity": 6,
+   "tags": [
+    "Crowd-Control",
+    "DPS",
+    "Ranged",
+    "Sniper",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_362_saga",
+   "name": "Saga",
+   "rarity": 6,
+   "tags": [
+    "DP-Recovery",
+    "DPS",
+    "Melee",
+    "Top Operator",
+    "Vanguard"
+   ]
+  },
+  {
+   "id": "char_202_demkni",
+   "name": "Saria",
+   "rarity": 6,
+   "tags": [
+    "Defender",
+    "Defense",
+    "Healing",
+    "Melee",
+    "Support",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_340_shwaz",
+   "name": "Schwarz",
+   "rarity": 6,
+   "tags": [
+    "DPS",
+    "Ranged",
+    "Sniper",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_147_shining",
+   "name": "Shining",
+   "rarity": 6,
+   "tags": [
+    "Healing",
+    "Medic",
+    "Ranged",
+    "Support",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_112_siege",
+   "name": "Siege",
+   "rarity": 6,
+   "tags": [
+    "DP-Recovery",
+    "DPS",
+    "Melee",
+    "Top Operator",
+    "Vanguard"
+   ]
+  },
+  {
+   "id": "char_172_svrash",
+   "name": "SilverAsh",
+   "rarity": 6,
+   "tags": [
+    "DPS",
+    "Guard",
+    "Melee",
+    "Support",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_263_skadi",
+   "name": "Skadi",
+   "rarity": 6,
+   "tags": [
+    "DPS",
+    "Guard",
+    "Melee",
+    "Survival",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_350_surtr",
+   "name": "Surtr",
+   "rarity": 6,
+   "tags": [
+    "DPS",
+    "Guard",
+    "Melee",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_358_lisa",
+   "name": "Suzuran",
+   "rarity": 6,
+   "tags": [
+    "DPS",
+    "Ranged",
+    "Slow",
+    "Support",
+    "Supporter",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_293_thorns",
+   "name": "Thorns",
+   "rarity": 6,
+   "tags": [
+    "DPS",
+    "Defense",
+    "Guard",
+    "Melee",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_400_weedy",
+   "name": "Weedy",
+   "rarity": 6,
+   "tags": [
+    "Crowd-Control",
+    "DPS",
+    "Melee",
+    "Shift",
+    "Specialist",
+    "Top Operator"
+   ]
+  },
+  {
+   "id": "char_475_akafyu",
+   "name": "Akafuyu",
+   "rarity": 5,
+   "tags": [
+    "DPS",
+    "Guard",
+    "Melee",
+    "Senior Operator",
+    "Survival"
+   ]
+  },
+  {
+   "id": "char_218_cuttle",
+   "name": "Andreana",
+   "rarity": 5,
+   "tags": [
+    "DPS",
+    "Ranged",
+    "Senior Operator",
+    "Slow",
+    "Sniper"
+   ]
+  },
+  {
+   "id": "char_346_aosta",
+   "name": "Aosta",
+   "rarity": 5,
+   "tags": [
+    "AoE",
+    "Ranged",
+    "Senior Operator",
+    "Sniper"
+   ]
+  },
+  {
+   "id": "char_365_aprl",
+   "name": "April",
+   "rarity": 5,
+   "tags": [
+    "DPS",
+    "Ranged",
+    "Senior Operator",
+    "Sniper"
+   ]
+  },
+  {
+   "id": "char_378_asbest",
+   "name": "Asbestos",
+   "rarity": 5,
+   "tags": [
+    "DPS",
+    "Defender",
+    "Defense",
+    "Melee",
+    "Senior Operator"
+   ]
+  },
+  {
+   "id": "char_274_astesi",
+   "name": "Astesia",
+   "rarity": 5,
+   "tags": [
+    "DPS",
+    "Defense",
+    "Guard",
+    "Melee",
+    "Senior Operator"
+   ]
+  },
+  {
+   "id": "char_294_ayer",
+   "name": "Ayerscarpe",
+   "rarity": 5,
+   "tags": [
+    "AoE",
+    "DPS",
+    "Guard",
+    "Melee",
+    "Senior Operator"
+   ]
+  },
+  {
+   "id": "char_344_beewax",
+   "name": "Beeswax",
+   "rarity": 5,
+   "tags": [
+    "AoE",
+    "Caster",
+    "Defense",
+    "Ranged",
+    "Senior Operator"
+   ]
+  },
+  {
+   "id": "char_129_bluep",
+   "name": "Blue Poison",
+   "rarity": 5,
+   "tags": [
+    "DPS",
+    "Ranged",
+    "Senior Operator",
+    "Sniper"
+   ]
+  },
+  {
+   "id": "char_356_broca",
+   "name": "Broca",
+   "rarity": 5,
+   "tags": [
+    "AoE",
+    "Guard",
+    "Melee",
+    "Senior Operator",
+    "Survival"
+   ]
+  },
+  {
+   "id": "char_349_chiave",
+   "name": "Chiave",
+   "rarity": 5,
+   "tags": [
+    "DP-Recovery",
+    "DPS",
+    "Melee",
+    "Senior Operator",
+    "Vanguard"
+   ]
+  },
+  {
+   "id": "char_173_slchan",
+   "name": "Cliffheart",
+   "rarity": 5,
+   "tags": [
+    "DPS",
+    "Melee",
+    "Senior Operator",
+    "Shift",
+    "Specialist"
+   ]
+  },
+  {
+   "id": "char_201_moeshd",
+   "name": "Croissant",
+   "rarity": 5,
+   "tags": [
+    "Defender",
+    "Defense",
+    "Melee",
+    "Senior Operator",
+    "Shift"
+   ]
+  },
+  {
+   "id": "char_401_elysm",
+   "name": "Elysium",
+   "rarity": 5,
+   "tags": [
+    "DP-Recovery",
+    "Melee",
+    "Senior Operator",
+    "Support",
+    "Vanguard"
+   ]
+  },
+  {
+   "id": "char_279_excu",
+   "name": "Executor",
+   "rarity": 5,
+   "tags": [
+    "AoE",
+    "Ranged",
+    "Senior Operator",
+    "Sniper"
+   ]
+  },
+  {
+   "id": "char_241_panda",
+   "name": "FEater",
+   "rarity": 5,
+   "tags": [
+    "Melee",
+    "Senior Operator",
+    "Shift",
+    "Slow",
+    "Specialist"
+   ]
+  },
+  {
+   "id": "char_158_milu",
+   "name": "Firewatch",
+   "rarity": 5,
+   "tags": [
+    "DPS",
+    "Nuker",
+    "Ranged",
+    "Senior Operator",
+    "Sniper"
+   ]
+  },
+  {
+   "id": "char_415_flint",
+   "name": "Flint",
+   "rarity": 5,
+   "tags": [
+    "DPS",
+    "Guard",
+    "Melee",
+    "Senior Operator"
+   ]
+  },
+  {
+   "id": "char_326_glacus",
+   "name": "Glaucus",
+   "rarity": 5,
+   "tags": [
+    "Crowd-Control",
+    "Ranged",
+    "Senior Operator",
+    "Slow",
+    "Supporter"
+   ]
+  },
+  {
+   "id": "char_367_swllow",
+   "name": "GreyThroat",
+   "rarity": 5,
+   "tags": [
+    "DPS",
+    "Ranged",
+    "Senior Operator",
+    "Sniper"
+   ]
+  },
+  {
+   "id": "char_226_hmau",
+   "name": "Hung",
+   "rarity": 5,
+   "tags": [
+    "Defender",
+    "Defense",
+    "Healing",
+    "Melee",
+    "Senior Operator"
+   ]
+  },
+  {
+   "id": "char_155_tiger",
+   "name": "Indra",
+   "rarity": 5,
+   "tags": [
+    "DPS",
+    "Guard",
+    "Melee",
+    "Senior Operator",
+    "Survival"
+   ]
+  },
+  {
+   "id": "char_338_iris",
+   "name": "Iris",
+   "rarity": 5,
+   "tags": [
+    "Caster",
+    "DPS",
+    "Ranged",
+    "Senior Operator"
+   ]
+  },
+  {
+   "id": "char_195_glassb",
+   "name": "Istina",
+   "rarity": 5,
+   "tags": [
+    "DPS",
+    "Ranged",
+    "Senior Operator",
+    "Slow",
+    "Supporter"
+   ]
+  },
+  {
+   "id": "char_214_kafka",
+   "name": "Kafka",
+   "rarity": 5,
+   "tags": [
+    "Crowd-Control",
+    "Fast-Redeploy",
+    "Melee",
+    "Senior Operator",
+    "Specialist"
+   ]
+  },
+  {
+   "id": "char_478_kirara",
+   "name": "Kirara",
+   "rarity": 5,
+   "tags": [
+    "DPS",
+    "Melee",
+    "Senior Operator",
+    "Specialist",
+    "Survival"
+   ]
+  },
+  {
+   "id": "char_306_leizi",
+   "name": "Leizi",
+   "rarity": 5,
+   "tags": [
+    "Caster",
+    "DPS",
+    "Ranged",
+    "Senior Operator"
+   ]
+  },
+  {
+   "id": "char_373_lionhd",
+   "name": "Leonhardt",
+   "rarity": 5,
+   "tags": [
+    "AoE",
+    "Caster",
+    "Nuker",
+    "Ranged",
+    "Senior Operator"
+   ]
+  },
+  {
+   "id": "char_107_liskam",
+   "name": "Liskarm",
+   "rarity": 5,
+   "tags": [
+    "DPS",
+    "Defender",
+    "Defense",
+    "Melee",
+    "Senior Operator"
+   ]
+  },
+  {
+   "id": "char_215_mantic",
+   "name": "Manticore",
+   "rarity": 5,
+   "tags": [
+    "DPS",
+    "Melee",
+    "Senior Operator",
+    "Specialist",
+    "Survival"
+   ]
+  },
+  {
+   "id": "char_242_otter",
+   "name": "Mayer",
+   "rarity": 5,
+   "tags": [
+    "Crowd-Control",
+    "Ranged",
+    "Senior Operator",
+    "Summon",
+    "Supporter"
+   ]
+  },
+  {
+   "id": "char_219_meteo",
+   "name": "Meteorite",
+   "rarity": 5,
+   "tags": [
+    "AoE",
+    "Debuff",
+    "Ranged",
+    "Senior Operator",
+    "Sniper"
+   ]
+  },
+  {
+   "id": "char_455_nothin",
+   "name": "Mr. Nothing",
+   "rarity": 5,
+   "tags": [
+    "DPS",
+    "Fast-Redeploy",
+    "Melee",
+    "Senior Operator",
+    "Specialist"
+   ]
+  },
+  {
+   "id": "char_148_nearl",
+   "name": "Nearl",
+   "rarity": 5,
+   "tags": [
+    "Defender",
+    "Defense",
+    "Healing",
+    "Melee",
+    "Senior Operator"
+   ]
+  },
+  {
+   "id": "char_164_nightm",
+   "name": "Nightmare",
+   "rarity": 5,
+   "tags": [
+    "Caster",
+    "DPS",
+    "Healing",
+    "Ranged",
+    "Senior Operator",
+    "Slow"
+   ]
+  },
+  {
+   "id": "char_204_platnm",
+   "name": "Platinum",
+   "rarity": 5,
+   "tags": [
+    "DPS",
+    "Ranged",
+    "Senior Operator",
+    "Sniper"
+   ]
+  },
+  {
+   "id": "char_174_slbell",
+   "name": "Pramanix",
+   "rarity": 5,
+   "tags": [
+    "Debuff",
+    "Ranged",
+    "Senior Operator",
+    "Supporter"
+   ]
+  },
+  {
+   "id": "char_144_red",
+   "name": "Projekt Red",
+   "rarity": 5,
+   "tags": [
+    "Crowd-Control",
+    "Fast-Redeploy",
+    "Melee",
+    "Senior Operator",
+    "Specialist"
+   ]
+  },
+  {
+   "id": "char_145_prove",
+   "name": "Provence",
+   "rarity": 5,
+   "tags": [
+    "DPS",
+    "Ranged",
+    "Senior Operator",
+    "Sniper"
+   ]
+  },
+  {
+   "id": "char_128_plosis",
+   "name": "Ptilopsis",
+   "rarity": 5,
+   "tags": [
+    "Healing",
+    "Medic",
+    "Ranged",
+    "Senior Operator",
+    "Support"
+   ]
+  },
+  {
+   "id": "char_261_sddrag",
+   "name": "Reed",
+   "rarity": 5,
+   "tags": [
+    "DP-Recovery",
+    "DPS",
+    "Melee",
+    "Senior Operator",
+    "Vanguard"
+   ]
+  },
+  {
+   "id": "char_379_sesa",
+   "name": "Sesa",
+   "rarity": 5,
+   "tags": [
+    "AoE",
+    "Debuff",
+    "Ranged",
+    "Senior Operator",
+    "Sniper"
+   ]
+  },
+  {
+   "id": "char_254_vodfox",
+   "name": "Shamare",
+   "rarity": 5,
+   "tags": [
+    "Debuff",
+    "Ranged",
+    "Senior Operator",
+    "Supporter"
+   ]
+  },
+  {
+   "id": "char_108_silent",
+   "name": "Silence",
+   "rarity": 5,
+   "tags": [
+    "Healing",
+    "Medic",
+    "Ranged",
+    "Senior Operator"
+   ]
+  },
+  {
+   "id": "char_143_ghost",
+   "name": "Specter",
+   "rarity": 5,
+   "tags": [
+    "AoE",
+    "Guard",
+    "Melee",
+    "Senior Operator",
+    "Survival"
+   ]
+  },
+  {
+   "id": "char_308_swire",
+   "name": "Swire",
+   "rarity": 5,
+   "tags": [
+    "DPS",
+    "Guard",
+    "Melee",
+    "Senior Operator",
+    "Support"
+   ]
+  },
+  {
+   "id": "char_102_texas",
+   "name": "Texas",
+   "rarity": 5,
+   "tags": [
+    "Crowd-Control",
+    "DP-Recovery",
+    "Melee",
+    "Senior Operator",
+    "Vanguard"
+   ]
+  },
+  {
+   "id": "char_363_toddi",
+   "name": "Toddifons",
+   "rarity": 5,
+   "tags": [
+    "DPS",
+    "Ranged",
+    "Senior Operator",
+    "Sniper"
+   ]
+  },
+  {
+   "id": "char_343_tknogi",
+   "name": "Tsukinogi",
+   "rarity": 5,
+   "tags": [
+    "Ranged",
+    "Senior Operator",
+    "Support",
+    "Supporter",
+    "Survival"
+   ]
+  },
+  {
+   "id": "char_163_hpsts",
+   "name": "Vulcan",
+   "rarity": 5,
+   "tags": [
+    "DPS",
+    "Defender",
+    "Defense",
+    "Melee",
+    "Senior Operator",
+    "Survival"
+   ]
+  },
+  {
+   "id": "char_243_waaifu",
+   "name": "Waai Fu",
+   "rarity": 5,
+   "tags": [
+    "Debuff",
+    "Fast-Redeploy",
+    "Melee",
+    "Senior Operator",
+    "Specialist"
+   ]
+  },
+  {
+   "id": "char_171_bldsk",
+   "name": "Warfarin",
+   "rarity": 5,
+   "tags": [
+    "Healing",
+    "Medic",
+    "Ranged",
+    "Senior Operator",
+    "Support"
+   ]
+  },
+  {
+   "id": "char_436_whispr",
+   "name": "Whisperain",
+   "rarity": 5,
+   "tags": [
+    "Healing",
+    "Medic",
+    "Ranged",
+    "Senior Operator"
+   ]
+  },
+  {
+   "id": "char_115_headbr",
+   "name": "Zima",
+   "rarity": 5,
+   "tags": [
+    "DP-Recovery",
+    "Melee",
+    "Senior Operator",
+    "Support",
+    "Vanguard"
+   ]
+  },
+  {
+   "id": "char_366_acdrop",
+   "name": "Aciddrop",
+   "rarity": 4,
+   "tags": [
+    "DPS",
+    "Ranged",
+    "Sniper"
+   ]
+  },
+  {
+   "id": "char_302_glaze",
+   "name": "Ambriel",
+   "rarity": 4,
+   "tags": [
+    "DPS",
+    "Ranged",
+    "Slow",
+    "Sniper"
+   ]
+  },
+  {
+   "id": "char_271_spikes",
+   "name": "Arene",
+   "rarity": 4,
+   "tags": [
+    "DPS",
+    "Guard",
+    "Melee"
+   ]
+  },
+  {
+   "id": "char_452_bstalk",
+   "name": "Beanstalk",
+   "rarity": 4,
+   "tags": [
+    "DP-Recovery",
+    "Ranged",
+    "Summon",
+    "Vanguard"
+   ]
+  },
+  {
+   "id": "char_137_brownb",
+   "name": "Beehunter",
+   "rarity": 4,
+   "tags": [
+    "DPS",
+    "Guard",
+    "Melee"
+   ]
+  },
+  {
+   "id": "char_381_bubble",
+   "name": "Bubble",
+   "rarity": 4,
+   "tags": [
+    "Defender",
+    "Defense",
+    "Melee"
+   ]
+  },
+  {
+   "id": "char_328_cammou",
+   "name": "Click",
+   "rarity": 4,
+   "tags": [
+    "Caster",
+    "Crowd-Control",
+    "DPS",
+    "Ranged"
+   ]
+  },
+  {
+   "id": "char_150_snakek",
+   "name": "Cuora",
+   "rarity": 4,
+   "tags": [
+    "Defender",
+    "Defense",
+    "Melee"
+   ]
+  },
+  {
+   "id": "char_301_cutter",
+   "name": "Cutter",
+   "rarity": 4,
+   "tags": [
+    "DPS",
+    "Guard",
+    "Melee",
+    "Nuker"
+   ]
+  },
+  {
+   "id": "char_130_doberm",
+   "name": "Dobermann",
+   "rarity": 4,
+   "tags": [
+    "DPS",
+    "Guard",
+    "Melee",
+    "Support"
+   ]
+  },
+  {
+   "id": "char_183_skgoat",
+   "name": "Earthspirit",
+   "rarity": 4,
+   "tags": [
+    "Ranged",
+    "Slow",
+    "Supporter"
+   ]
+  },
+  {
+   "id": "char_127_estell",
+   "name": "Estelle",
+   "rarity": 4,
+   "tags": [
+    "AoE",
+    "Guard",
+    "Melee",
+    "Survival"
+   ]
+  },
+  {
+   "id": "char_193_frostl",
+   "name": "Frostleaf",
+   "rarity": 4,
+   "tags": [
+    "DPS",
+    "Guard",
+    "Melee",
+    "Slow"
+   ]
+  },
+  {
+   "id": "char_109_fmout",
+   "name": "Gitano",
+   "rarity": 4,
+   "tags": [
+    "AoE",
+    "Caster",
+    "Ranged"
+   ]
+  },
+  {
+   "id": "char_237_gravel",
+   "name": "Gravel",
+   "rarity": 4,
+   "tags": [
+    "Defense",
+    "Fast-Redeploy",
+    "Melee",
+    "Specialist"
+   ]
+  },
+  {
+   "id": "char_253_greyy",
+   "name": "Greyy",
+   "rarity": 4,
+   "tags": [
+    "AoE",
+    "Caster",
+    "Ranged",
+    "Slow"
+   ]
+  },
+  {
+   "id": "char_196_sunbr",
+   "name": "Gummy",
+   "rarity": 4,
+   "tags": [
+    "Defender",
+    "Defense",
+    "Healing",
+    "Melee"
+   ]
+  },
+  {
+   "id": "char_141_nights",
+   "name": "Haze",
+   "rarity": 4,
+   "tags": [
+    "Caster",
+    "DPS",
+    "Debuff",
+    "Ranged"
+   ]
+  },
+  {
+   "id": "char_469_indigo",
+   "name": "Indigo",
+   "rarity": 4,
+   "tags": [
+    "Caster",
+    "Crowd-Control",
+    "DPS",
+    "Ranged"
+   ]
+  },
+  {
+   "id": "char_347_jaksel",
+   "name": "Jackie",
+   "rarity": 4,
+   "tags": [
+    "DPS",
+    "Guard",
+    "Melee"
+   ]
+  },
+  {
+   "id": "char_272_strong",
+   "name": "Jaye",
+   "rarity": 4,
+   "tags": [
+    "DPS",
+    "Fast-Redeploy",
+    "Melee",
+    "Specialist"
+   ]
+  },
+  {
+   "id": "char_235_jesica",
+   "name": "Jessica",
+   "rarity": 4,
+   "tags": [
+    "DPS",
+    "Ranged",
+    "Sniper",
+    "Survival"
+   ]
+  },
+  {
+   "id": "char_289_gyuki",
+   "name": "Matoimaru",
+   "rarity": 4,
+   "tags": [
+    "DPS",
+    "Guard",
+    "Melee",
+    "Survival"
+   ]
+  },
+  {
+   "id": "char_199_yak",
+   "name": "Matterhorn",
+   "rarity": 4,
+   "tags": [
+    "Defender",
+    "Defense",
+    "Melee"
+   ]
+  },
+  {
+   "id": "char_133_mm",
+   "name": "May",
+   "rarity": 4,
+   "tags": [
+    "DPS",
+    "Ranged",
+    "Slow",
+    "Sniper"
+   ]
+  },
+  {
+   "id": "char_126_shotst",
+   "name": "Meteor",
+   "rarity": 4,
+   "tags": [
+    "DPS",
+    "Debuff",
+    "Ranged",
+    "Sniper"
+   ]
+  },
+  {
+   "id": "char_185_frncat",
+   "name": "Mousse",
+   "rarity": 4,
+   "tags": [
+    "DPS",
+    "Guard",
+    "Melee"
+   ]
+  },
+  {
+   "id": "char_117_myrrh",
+   "name": "Myrrh",
+   "rarity": 4,
+   "tags": [
+    "Healing",
+    "Medic",
+    "Ranged"
+   ]
+  },
+  {
+   "id": "char_151_myrtle",
+   "name": "Myrtle",
+   "rarity": 4,
+   "tags": [
+    "DP-Recovery",
+    "Healing",
+    "Melee",
+    "Vanguard"
+   ]
+  },
+  {
+   "id": "char_181_flower",
+   "name": "Perfumer",
+   "rarity": 4,
+   "tags": [
+    "Healing",
+    "Medic",
+    "Ranged"
+   ]
+  },
+  {
+   "id": "char_440_pinecn",
+   "name": "Pinecone",
+   "rarity": 4,
+   "tags": [
+    "AoE",
+    "DPS",
+    "Ranged",
+    "Sniper"
+   ]
+  },
+  {
+   "id": "char_258_podego",
+   "name": "Podenco",
+   "rarity": 4,
+   "tags": [
+    "Healing",
+    "Ranged",
+    "Slow",
+    "Supporter"
+   ]
+  },
+  {
+   "id": "char_385_finlpp",
+   "name": "Purestream",
+   "rarity": 4,
+   "tags": [
+    "Healing",
+    "Medic",
+    "Ranged",
+    "Support"
+   ]
+  },
+  {
+   "id": "char_236_rope",
+   "name": "Rope",
+   "rarity": 4,
+   "tags": [
+    "Melee",
+    "Shift",
+    "Specialist"
+   ]
+  },
+  {
+   "id": "char_149_scave",
+   "name": "Scavenger",
+   "rarity": 4,
+   "tags": [
+    "DP-Recovery",
+    "DPS",
+    "Melee",
+    "Vanguard"
+   ]
+  },
+  {
+   "id": "char_277_sqrrel",
+   "name": "Shaw",
+   "rarity": 4,
+   "tags": [
+    "Melee",
+    "Shift",
+    "Specialist"
+   ]
+  },
+  {
+   "id": "char_118_yuki",
+   "name": "Shirayuki",
+   "rarity": 4,
+   "tags": [
+    "AoE",
+    "Ranged",
+    "Slow",
+    "Sniper"
+   ]
+  },
+  {
+   "id": "char_298_susuro",
+   "name": "Sussurro",
+   "rarity": 4,
+   "tags": [
+    "Healing",
+    "Medic",
+    "Ranged"
+   ]
+  },
+  {
+   "id": "char_337_utage",
+   "name": "Utage",
+   "rarity": 4,
+   "tags": [
+    "DPS",
+    "Guard",
+    "Melee",
+    "Survival"
+   ]
+  },
+  {
+   "id": "char_190_clour",
+   "name": "Vermeil",
+   "rarity": 4,
+   "tags": [
+    "DPS",
+    "Ranged",
+    "Sniper"
+   ]
+  },
+  {
+   "id": "char_290_vigna",
+   "name": "Vigna",
+   "rarity": 4,
+   "tags": [
+    "DP-Recovery",
+    "DPS",
+    "Melee",
+    "Vanguard"
+   ]
+  },
+  {
+   "id": "char_211_adnach",
+   "name": "Adnachiel",
+   "rarity": 3,
+   "tags": [
+    "DPS",
+    "Ranged",
+    "Sniper"
+   ]
+  },
+  {
+   "id": "char_212_ansel",
+   "name": "Ansel",
+   "rarity": 3,
+   "tags": [
+    "Healing",
+    "Medic",
+    "Ranged"
+   ]
+  },
+  {
+   "id": "char_122_beagle",
+   "name": "Beagle",
+   "rarity": 3,
+   "tags": [
+    "Defender",
+    "Defense",
+    "Melee"
+   ]
+  },
+  {
+   "id": "char_282_catap",
+   "name": "Catapult",
+   "rarity": 3,
+   "tags": [
+    "AoE",
+    "Ranged",
+    "Sniper"
+   ]
+  },
+  {
+   "id": "char_123_fang",
+   "name": "Fang",
+   "rarity": 3,
+   "tags": [
+    "DP-Recovery",
+    "Melee",
+    "Vanguard"
+   ]
+  },
+  {
+   "id": "char_120_hibisc",
+   "name": "Hibiscus",
+   "rarity": 3,
+   "tags": [
+    "Healing",
+    "Medic",
+    "Ranged"
+   ]
+  },
+  {
+   "id": "char_124_kroos",
+   "name": "Kroos",
+   "rarity": 3,
+   "tags": [
+    "DPS",
+    "Ranged",
+    "Sniper"
+   ]
+  },
+  {
+   "id": "char_121_lava",
+   "name": "Lava",
+   "rarity": 3,
+   "tags": [
+    "AoE",
+    "Caster",
+    "Ranged"
+   ]
+  },
+  {
+   "id": "char_208_melan",
+   "name": "Melantha",
+   "rarity": 3,
+   "tags": [
+    "DPS",
+    "Guard",
+    "Melee",
+    "Survival"
+   ]
+  },
+  {
+   "id": "char_283_midn",
+   "name": "Midnight",
+   "rarity": 3,
+   "tags": [
+    "DPS",
+    "Guard",
+    "Melee"
+   ]
+  },
+  {
+   "id": "char_278_orchid",
+   "name": "Orchid",
+   "rarity": 3,
+   "tags": [
+    "Ranged",
+    "Slow",
+    "Supporter"
+   ]
+  },
+  {
+   "id": "char_192_falco",
+   "name": "Plume",
+   "rarity": 3,
+   "tags": [
+    "DP-Recovery",
+    "DPS",
+    "Melee",
+    "Vanguard"
+   ]
+  },
+  {
+   "id": "char_281_popka",
+   "name": "Popukar",
+   "rarity": 3,
+   "tags": [
+    "AoE",
+    "Guard",
+    "Melee",
+    "Survival"
+   ]
+  },
+  {
+   "id": "char_284_spot",
+   "name": "Spot",
+   "rarity": 3,
+   "tags": [
+    "Defender",
+    "Defense",
+    "Healing",
+    "Melee"
+   ]
+  },
+  {
+   "id": "char_210_stward",
+   "name": "Steward",
+   "rarity": 3,
+   "tags": [
+    "Caster",
+    "DPS",
+    "Ranged"
+   ]
+  },
+  {
+   "id": "char_240_wyvern",
+   "name": "Vanilla",
+   "rarity": 3,
+   "tags": [
+    "DP-Recovery",
+    "Melee",
+    "Vanguard"
+   ]
+  },
+  {
+   "id": "char_009_12fce",
+   "name": "12F",
+   "rarity": 2,
+   "tags": [
+    "Caster",
+    "Ranged",
+    "Starter"
+   ]
+  },
+  {
+   "id": "char_501_durin",
+   "name": "Durin",
+   "rarity": 2,
+   "tags": [
+    "Caster",
+    "Ranged",
+    "Starter"
+   ]
+  },
+  {
+   "id": "char_500_noirc",
+   "name": "Noir Corne",
+   "rarity": 2,
+   "tags": [
+    "Defender",
+    "Melee",
+    "Starter"
+   ]
+  },
+  {
+   "id": "char_503_rang",
+   "name": "Rangers",
+   "rarity": 2,
+   "tags": [
+    "Ranged",
+    "Sniper",
+    "Starter"
+   ]
+  },
+  {
+   "id": "char_502_nblade",
+   "name": "Yato",
+   "rarity": 2,
+   "tags": [
+    "Melee",
+    "Starter",
+    "Vanguard"
+   ]
+  },
+  {
+   "id": "char_4000_jnight",
+   "name": "'Justice Knight'",
+   "rarity": 1,
+   "tags": [
+    "Ranged",
+    "Robot",
+    "Sniper",
+    "Support"
+   ]
+  },
+  {
+   "id": "char_4188_confes",
+   "name": "CONFESS-47",
+   "rarity": 1,
+   "tags": [
+    "Crowd-Control",
+    "Melee",
+    "Robot",
+    "Vanguard"
+   ]
+  },
+  {
+   "id": "char_286_cast3",
+   "name": "Castle-3",
+   "rarity": 1,
+   "tags": [
+    "Guard",
+    "Melee",
+    "Robot",
+    "Support"
+   ]
+  },
+  {
+   "id": "char_4093_frston",
+   "name": "Friston-3",
+   "rarity": 1,
+   "tags": [
+    "Defender",
+    "Defense",
+    "Melee",
+    "Robot"
+   ]
+  },
+  {
+   "id": "char_4227_gallus",
+   "name": "GALLUS²",
+   "rarity": 1,
+   "tags": [
+    "Caster",
+    "Debuff",
+    "Ranged",
+    "Robot"
+   ]
+  },
+  {
+   "id": "char_285_medic2",
+   "name": "Lancet-2",
+   "rarity": 1,
+   "tags": [
+    "Healing",
+    "Medic",
+    "Ranged",
+    "Robot"
+   ]
+  },
+  {
+   "id": "char_4136_phonor",
+   "name": "PhonoR-0",
+   "rarity": 1,
+   "tags": [
+    "Elemental",
+    "Ranged",
+    "Robot",
+    "Supporter"
+   ]
+  },
+  {
+   "id": "char_376_therex",
+   "name": "THRM-EX",
+   "rarity": 1,
+   "tags": [
+    "Melee",
+    "Nuker",
+    "Robot",
+    "Specialist"
+   ]
+  }
+ ]
+}

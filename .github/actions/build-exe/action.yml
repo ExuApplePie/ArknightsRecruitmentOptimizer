@@ -1,0 +1,50 @@
+name: Build the Windows executable
+description: >
+  Bundles a trimmed Tesseract (about 30 MB) into ark-recruit.exe and smoke-tests it with the
+  runner's own Tesseract uninstalled, so the test only passes if the bundled copy works.
+  Expects the repository checked out and the package installed with the dev extras.
+
+runs:
+  using: composite
+  steps:
+    - name: Install Tesseract (source of the files to bundle)
+      shell: pwsh
+      run: choco install tesseract --no-progress -y
+
+    - name: Collect the minimal Tesseract files
+      shell: pwsh
+      run: python scripts/collect_tesseract.py build/tesseract "C:\Program Files\Tesseract-OCR"
+
+    - name: Build
+      shell: pwsh
+      run: >
+        pyinstaller --clean --onefile --name ark-recruit
+        --collect-data arknights_recruit
+        --add-data "build/tesseract;tesseract"
+        packaging/entry.py
+
+    # Remove the runner's Tesseract so the exe cannot fall back to it.
+    - name: Uninstall the runner's Tesseract
+      shell: pwsh
+      run: choco uninstall tesseract --no-progress -y
+
+    - name: Smoke test (solver, bundled OCR, settings)
+      shell: bash
+      env:
+        APPDATA: ${{ runner.temp }}/appdata
+      run: |
+        out="$(./dist/ark-recruit.exe solve "Top Operator" Defender)"
+        echo "$out"
+        echo "$out" | grep -q "Hoshiguma"
+
+        # Fails (exit 1) unless the fast in-process OCR loaded from inside the exe.
+        ./dist/ark-recruit.exe doctor
+
+        # Reads a real screenshot end to end, with OCR from the bundle.
+        scan="$(./dist/ark-recruit.exe scan tests/fixtures/recruit_1440p_b3aef2e0.webp)"
+        echo "$scan"
+        echo "$scan" | grep -q "DP-Recovery"
+
+        # Hotkeys can be changed on the packaged exe.
+        ./dist/ark-recruit.exe config set hotkeys.scan ctrl+shift+s
+        grep -q 'scan = "ctrl+shift+s"' "$APPDATA/ark-recruit/config.toml"
